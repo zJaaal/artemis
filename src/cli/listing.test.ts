@@ -64,7 +64,7 @@ describe('commandListing', () => {
     test('starts with the start line and the lead line', () => {
         expect(linesOf(manifestOf([command('test')])).slice(0, 3)).toEqual([
             LISTING_START_LINE,
-            'Call the one you need directly, with `--json`; `npx art help <command> --json` gives one command in full.',
+            'Every command is listed here: call the one you need directly, with `--json`, without `help --json --brief` first. `npx art help <command> --json` gives one command in full when its usage line is not enough.',
             ''
         ]);
     });

@@ -562,8 +562,8 @@ export const LISTING_START_LINE = `${LISTING_START} (written by art: run \`npx a
 /** How the listing calls a binary. */
 export const LISTING_RUNNER = 'npx';
 /** The lead line, around the call of `help <command> --json`. */
-export const LISTING_LEAD_START = 'Call the one you need directly, with `--json`; ';
-export const LISTING_LEAD_END = ' gives one command in full.';
+export const LISTING_LEAD_START = `Every command is listed here: call the one you need directly, with \`--json\`, without \`${POINTER_MARKER}\` first. `;
+export const LISTING_LEAD_END = ' gives one command in full when its usage line is not enough.';
 export const CODE_SPAN = '`';
 /** Wraps a code span that holds a backtick; the spaces are stripped by Markdown. */
 export const CODE_SPAN_DOUBLE_OPEN = '`` ';

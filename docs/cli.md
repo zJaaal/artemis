@@ -356,7 +356,7 @@ Wrote the command listing in /work/app/AGENTS.md
 
 ```text
 <!-- art:commands (written by art: run `npx art agents` to update it, edits inside are replaced) -->
-Call the one you need directly, with `--json`; `npx art help <command> --json` gives one command in full.
+Every command is listed here: call the one you need directly, with `--json`, without `help --json --brief` first. `npx art help <command> --json` gives one command in full when its usage line is not enough.
 
 - `npx art db reset [--keep-uploads]` Drop the local database (destructive, --dry-run)
 - `npx art db status` Show applied and pending database migrations
