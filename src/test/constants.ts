@@ -85,3 +85,7 @@ export const NO_PROCESS_GROUPS = IS_WINDOWS; // there are no process groups to b
 export const NO_SYMLINK_LOOPS = IS_WINDOWS; // symlinks need a privilege a CI user may not have
 export const NO_OTHER_USERS_PROCESS = IS_WINDOWS; // there is no process 1 that belongs to someone else to probe
 export const REFUSES_RENAME_OVER_OPEN_FILE = IS_WINDOWS; // a rename over a file another handle has open fails there (see writeAtomic's retries)
+
+/** How `rmSync` waits for a temporary folder that something still holds. */
+export const REMOVE_MAX_RETRIES = 10;
+export const REMOVE_RETRY_DELAY_MS = 100;

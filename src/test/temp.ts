@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { REMOVE_MAX_RETRIES, REMOVE_RETRY_DELAY_MS } from './constants.js';
 import type { TempFolders } from './models.js';
 
 /**
@@ -21,7 +22,15 @@ export const createTempFolders = (): TempFolders => {
             return folder;
         },
         cleanUp: () => {
-            made.splice(0).forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
+            made.splice(0).forEach((folder) =>
+                fs.rmSync(folder, {
+                    recursive: true,
+                    force: true,
+                    // Windows lets go of the handles of a process that just ended a moment late
+                    maxRetries: REMOVE_MAX_RETRIES,
+                    retryDelay: REMOVE_RETRY_DELAY_MS
+                })
+            );
         }
     };
 };

@@ -6,21 +6,15 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { EXIT_CODE } from '../constants.js';
 import { art, envelope } from '../test/art.js';
 import { writeCommand } from '../test/project.js';
+import { endDetached } from '../test/detached.js';
 import { createTempFolders } from '../test/temp.js';
 import { assertExecOptions, detachedPlannedLine, isDetachedOptions } from './exec.js';
 
 const folders = createTempFolders();
 const started: number[] = [];
 
-afterEach(() => {
-    started.splice(0).forEach((pid) => {
-        try {
-            process.kill(-pid, 'SIGKILL');
-        } catch {
-            // ESRCH: it is already gone
-        }
-    });
-
+afterEach(async () => {
+    await endDetached(started);
     folders.cleanUp();
 });
 

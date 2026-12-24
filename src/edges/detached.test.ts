@@ -14,6 +14,7 @@ import {
     UNREADABLE_MODE
 } from '../test/constants.js';
 import { withMode } from '../test/permissions.js';
+import { endDetached } from '../test/detached.js';
 import { createTempFolders } from '../test/temp.js';
 import { spawnDetached } from './exec.js';
 
@@ -23,16 +24,8 @@ const folders = createTempFolders();
 const isRoot = process.getuid?.() === ROOT_UID;
 const started: number[] = [];
 
-/** A detached child is nobody's to stop but the test's: kill its whole group so none outlives the run. */
-afterEach(() => {
-    started.splice(0).forEach((pid) => {
-        try {
-            process.kill(-pid, 'SIGKILL');
-        } catch {
-            // ESRCH: it is already gone, which is what the cleanup wanted
-        }
-    });
-
+afterEach(async () => {
+    await endDetached(started);
     folders.cleanUp();
 });
 
