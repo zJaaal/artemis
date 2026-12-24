@@ -233,10 +233,10 @@ describe('pickExecMode: one test per row of the table', () => {
         });
     });
 
-    test('--json pipes and shows everything on stderr, so stdout stays one object', () => {
+    test('--json pipes and shows nothing', () => {
         expect(pickExecMode({ ...noFlags, json: true })).toEqual({
             pipe: true,
-            echo: 'stderr',
+            echo: 'none',
             keep: true
         });
     });
@@ -266,7 +266,7 @@ describe('pickExecMode: the first row that applies wins', () => {
     });
 
     test('--json beats --log', () => {
-        expect(pickExecMode({ ...noFlags, json: true, log: true }).echo).toBe('stderr');
+        expect(pickExecMode({ ...noFlags, json: true, log: true }).echo).toBe('none');
     });
 });
 

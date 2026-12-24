@@ -179,6 +179,10 @@ const argRows = (args: readonly ArgDefinition[]): TableRow[] =>
 const globalFlagsSection = (style: Style): string =>
     section('Global flags', table(flagRows(GLOBAL_FLAGS), style), style);
 
+/** The global flags named in one line: the root help is the one that explains them. */
+const globalFlagsLine = (style: Style): string =>
+    `${style.bold('Global flags')}  ${GLOBAL_FLAGS_TEXT}`;
+
 const isTopLevel = (id: string): boolean => !id.includes(ID_SEPARATOR);
 
 // The root lists top-level topics and commands; a topic lists every command under it, however
@@ -226,7 +230,7 @@ function listing(
         sections.push(section('Built-in', table(rows, style), style));
     }
 
-    sections.push(globalFlagsSection(style));
+    sections.push(prefix ? globalFlagsLine(style) : globalFlagsSection(style));
 
     return sections.join(SECTION_SEPARATOR);
 }
@@ -275,7 +279,7 @@ function subjectHelp(bin: string, subject: HelpSubject, style: Style): string {
         sections.push(section('Flags', table(flagRows(flags), style), style));
     }
 
-    sections.push(globalFlagsSection(style));
+    sections.push(globalFlagsLine(style));
 
     if (aliases.length) {
         sections.push(`${style.bold('Aliases')}  ${aliases.join(', ')}`);

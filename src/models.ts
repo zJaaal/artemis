@@ -1110,8 +1110,8 @@ export type SpawnChildFn = (request: SpawnRequest) => ChildHandle;
 /** How `ctx.exec` runs a child, decided from the flags of the run and the options of the call. */
 export type ExecMode = {
     pipe: boolean;
-    /** Where piped output is shown: nowhere, split like the child's own streams, or all on stderr. */
-    echo: 'none' | 'split' | 'stderr';
+    /** Where piped output is shown: nowhere, or split like the child's own streams. */
+    echo: 'none' | 'split';
     /** Whether the last lines are kept for `tail`. */
     keep: boolean;
 };
@@ -1403,7 +1403,13 @@ export type ReportContext = {
     bin?: string | undefined;
     /** The absolute path of the `--log` file, when one was opened. */
     log?: string | undefined;
+    /** The real path of the commands folder, to say where a bug happened under `--json`. */
+    commandsDir?: string | undefined;
 };
+
+/** A line of a stack that names a file. */
+export type StackFrame = { file: string; line: string; column: string };
+export type CommandFrameFn = (stack: string, commandsDir: string) => string | undefined;
 
 export type ReportErrorFn = (error: unknown, context: ReportContext) => number;
 
@@ -1647,7 +1653,7 @@ export type PrintResultFn = (
     }
 ) => void;
 
-/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail` and `checks` when there are any. */
+/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks` and `at` when there are any. */
 export type FailureEnvelopeFn = (
     command: string | null,
     error: string,
@@ -1657,6 +1663,7 @@ export type FailureEnvelopeFn = (
         tail?: readonly string[] | undefined;
         errorLines?: readonly string[] | undefined;
         checks?: readonly DoctorCheck[] | undefined;
+        at?: string | undefined;
     }
 ) => string;
 

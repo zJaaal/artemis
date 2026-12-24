@@ -44,6 +44,8 @@ export const TOPIC_BROKEN_FIXTURE_DIR = fileURLToPath(
 
 export const RESULTS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/results', import.meta.url));
 
+export const BUGS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/bugs', import.meta.url));
+
 export const MISSING_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/not-there', import.meta.url));
 
 /** Base values for the worktrees kit tests; expectations are built from them, never copied. */

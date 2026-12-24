@@ -31,13 +31,9 @@ import type {
  * bars. `--log` is not a mode of its own: it is a copy of every piped row.
  */
 export const pickExecMode: PickExecModeFn = ({ capture, quiet, json, log, errorPattern }) => {
-    if (capture || quiet) {
+    // Under --json nothing is shown: stdout stays one object, and stderr costs its reader tokens too
+    if (capture || quiet || json) {
         return EXEC_PIPED_HIDDEN;
-    }
-
-    if (json) {
-        // stdout must stay exactly one object, so the child's stdout goes to stderr too
-        return { pipe: true, echo: 'stderr', keep: true };
     }
 
     // A child shown to the terminal is not read at all: `errorPattern` needs its lines, so it is piped

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { EXIT_CODE } from '../constants.js';
+import { EXIT_CODE, GLOBAL_FLAGS_TEXT } from '../constants.js';
 import type { Manifest } from '../models.js';
 import { BUILTINS, INIT_USAGE_LINE, STATE_USAGE_LINE } from '../cli/constants.js';
 import { discover } from '../discover/discover.js';
@@ -601,5 +601,21 @@ describe('help: result schemas', () => {
         const result = await art(['help', 'db', 'stop', '--json'], results);
 
         expect(envelope(result).result).not.toHaveProperty('result');
+    });
+});
+
+describe('help: the global flags', () => {
+    const line = `Global flags  ${GLOBAL_FLAGS_TEXT}`;
+
+    test.each([
+        { name: 'a command', argv: ['math', 'add', '--help'] },
+        { name: 'a built-in', argv: ['help', 'state'] },
+        { name: 'a topic', argv: ['help', 'math'] }
+    ])('the help of $name states them in one line', async ({ argv }) => {
+        expect((await art(argv, { builtins: BUILTINS })).out).toContain(line);
+    });
+
+    test('the root help still explains them in a table', async () => {
+        expect((await art(['help'])).out).toContain('Global flags\n  -h, --help');
     });
 });

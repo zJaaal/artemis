@@ -1,4 +1,7 @@
-import { describe, expect, test } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { afterEach, describe, expect, test } from 'vitest';
 
 import { EXIT_CODE, GLOBAL_FLAGS_TEXT, USAGE_HINT_GLOBAL } from '../constants.js';
 import { CommandError, UsageError } from '../errors/errors.js';
@@ -6,6 +9,13 @@ import { foreignCommandError } from '../test/foreign-error.js';
 import { createStyle } from '../help/help.js';
 import { createSink } from '../test/sink.js';
 import { reportError } from './report.js';
+import { art, envelope } from '../test/art.js';
+import { BUGS_FIXTURE_DIR } from '../test/constants.js';
+import { createTempFolders } from '../test/temp.js';
+
+const folders = createTempFolders();
+
+afterEach(() => folders.cleanUp());
 
 /** Pass `null` for a run that never resolved a command. */
 const report = (
@@ -198,4 +208,45 @@ describe('reportError with an error from another copy of Artemis', () => {
             expect(report(error, false).code).toBe(EXIT_CODE.FAILED);
         }
     );
+});
+
+describe('run: where a bug happened', () => {
+    const bugs = { commandsDir: BUGS_FIXTURE_DIR };
+
+    test('at names the first frame inside the commands folder, from a helper too', async () => {
+        const result = await art(['broken', '--json'], bugs);
+
+        expect(envelope(result)).toHaveProperty('at', 'bugs/broken.js:12:5');
+    });
+
+    test('at is the last key', async () => {
+        const result = await art(['broken', '--json'], bugs);
+
+        expect(Object.keys(envelope(result)).at(-1)).toBe('at');
+    });
+
+    test.each([
+        { name: 'a bug with no frame in the folder', command: 'outside' },
+        { name: 'a CommandError', command: 'expected' }
+    ])('$name has no at', async ({ command }) => {
+        expect(envelope(await art([command, '--json'], bugs))).not.toHaveProperty('at');
+    });
+
+    test('a symlinked commands folder is read by its real path', async () => {
+        const link = path.join(folders.make('artemis-report-'), 'commands');
+
+        // A junction needs no privilege on Windows; elsewhere the type is ignored
+        fs.symlinkSync(BUGS_FIXTURE_DIR, link, 'junction');
+
+        const result = await art(['broken', '--json'], { commandsDir: link });
+
+        expect(envelope(result)).toHaveProperty('at', 'bugs/broken.js:12:5');
+    });
+
+    test('the text output has no at', async () => {
+        const result = await art(['broken'], bugs);
+
+        // The stack itself names the file by its whole path; `at` would name it relative
+        expect(result.err).not.toMatch(/(^|\s)bugs\/broken\.js:12:5/);
+    });
 });

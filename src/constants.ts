@@ -75,6 +75,9 @@ export const RESERVED_SHORTS: readonly string[] = Object.values(GLOBAL_FLAGS).fl
 );
 
 export const HELP_WORD = 'help';
+/** A frame of an ES module in a stack: `at fn (file:///x.js:1:2)`; the url, the line and the column. */
+export const STACK_FRAME_PATTERN = /^\s+at .*?(file:\/\/.+):(\d+):(\d+)\)?$/;
+export const FRAME_PATH_SEPARATOR = '/';
 /** The two spellings of the help flag. */
 export const HELP_FLAGS: readonly string[] = ['--help', '-h'];
 /** A topic alias or default: one word with no ":" that does not start with "-", "_" or ".". */
@@ -143,8 +146,8 @@ export const DESTRUCTIVE_CONFIRM_HINT = 'Pass --yes to confirm.';
 export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 export const NEXT_PREFIX = 'Next:';
 /** `ctx.exec`: how much of a failed child is kept, and how long a child gets to stop after SIGTERM. */
-export const EXEC_TAIL_LINES = 40;
-export const EXEC_TAIL_LINE_CHARS = 500;
+export const EXEC_TAIL_LINES = 20;
+export const EXEC_TAIL_LINE_CHARS = 200;
 /** How many lines matching `errorPattern` a failed child keeps: the first ones. */
 export const EXEC_ERROR_LINES = 20;
 /** The longest line `errorPattern` reads whole: a line that never ends (a progress bar) must not grow without limit. */

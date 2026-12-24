@@ -35,7 +35,8 @@ import { auditArgv, buildAuditLine } from '../audit/audit.js';
 import { discover } from '../discover/discover.js';
 import { markdownSection } from '../help/markdown.js';
 import { readSearch, wordsOf } from '../help/search.js';
-import { CommandError, UsageError, isUsageError } from '../errors/errors.js';
+import { CommandError, UsageError, isCommandError, isUsageError } from '../errors/errors.js';
+import { realPathOrResolve } from '../edges/files.js';
 import {
     briefHelp,
     briefListing,
@@ -747,7 +748,12 @@ export const run: RunCliFn = async (argv, options) => {
             json: wantsJson,
             commandId: state.commandId,
             bin: options.bin,
-            log: scope.log?.path
+            log: scope.log?.path,
+            // Node reports the frames of a module by its real path; it is read only for a bug to place
+            commandsDir:
+                wantsJson && !isCommandError(error)
+                    ? realPathOrResolve(options.commandsDir)
+                    : undefined
         });
 
         return code;

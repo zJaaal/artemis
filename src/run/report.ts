@@ -17,6 +17,7 @@ import type {
     SuccessEnvelopeFn
 } from '../models.js';
 import { messageOf } from '../utils/error-message.js';
+import { commandFrame } from '../utils/stack-frame.js';
 
 /** The exit code of a tagged error, trusted only when it is a failure code: a failed run never exits 0. */
 const failureCodeOf: FailureCodeOfFn = (value) =>
@@ -67,17 +68,26 @@ export const failureEnvelope: FailureEnvelopeFn = (command, error, keys = {}) =>
         ...(keys.log === undefined ? {} : { log: keys.log }),
         ...(keys.tail ? { tail: keys.tail } : {}),
         ...(keys.errorLines ? { errorLines: keys.errorLines } : {}),
-        ...(keys.checks ? { checks: keys.checks } : {})
+        ...(keys.checks ? { checks: keys.checks } : {}),
+        ...(keys.at === undefined ? {} : { at: keys.at })
     });
 
-/** The failure envelope: the keys of spec 01, then `log` and `tail` when there are any. */
-const toJson = (report: ErrorReport, { commandId, log }: ReportContext): string =>
-    failureEnvelope(commandId ?? null, report.message, {
+/** The failure envelope: the keys of spec 01, then `log`, `tail` and, for a bug, `at`, when there are any. */
+function toJson(report: ErrorReport, { commandId, log, commandsDir }: ReportContext): string {
+    // Only a bug has a stack, and only a frame of the project's own commands says where to look
+    const at =
+        report.stack === undefined || commandsDir === undefined
+            ? undefined
+            : commandFrame(report.stack, commandsDir);
+
+    return failureEnvelope(commandId ?? null, report.message, {
         hint: report.hint,
         log,
         tail: report.tail,
-        errorLines: report.errorLines
+        errorLines: report.errorLines,
+        at
     });
+}
 
 function toText(report: ErrorReport, { style, bin }: ReportContext): string {
     const lines = [`${style.red('Error:')} ${report.message}`];
