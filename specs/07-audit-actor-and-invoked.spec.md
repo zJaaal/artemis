@@ -72,7 +72,7 @@ The trail answers "what ran, when, with which arguments, confirmed or not". It c
 
 ## 3. `art history`: order and shape
 
-- **One pure selection,** `historyRows(entries, selection): HistoryRow[]` in `src/cli/history.ts` (`HistoryRow = { entry, depth, invoked }` in models.ts). The text prints rows. `readHistory` and `--json` return only the entries, flat, and `HistoryRead` keeps its shape.
+- **One pure selection,** `historyRows(entries, selection): HistoryRow[]` in `src/cli/history.ts` (`HistoryRow = { entry, depth, invoked }` in models.ts). The text prints rows. `readHistory` and `--json` return only the entries, flat, and `HistoryRead` keeps its shape. It replaces `selectHistory`; `historyLine(entry)` keeps its signature, and the row renderer adds the indent and the count. `HistoryWords` gains `by?: string` and `all?: true`, each present only when passed.
 - **Order:** newest first by `time`, compared as strings (ISO UTC, and tests may use any string). Top-level lines with the same `time` keep reverse file order. Lines under one caller go oldest first, and ties keep file order.
 - **Top-level** means a line with no `parent`, or an orphan: a line whose `parent` matches no `id` in the file (the caller was killed, is still running, or rotated away). Orphans show in the default view, flat, and count toward `--limit` like any top-level line.
 - **Default:** top-level lines only.
@@ -134,7 +134,7 @@ The trail answers "what ran, when, with which arguments, confirmed or not". It c
     - `readHistory` with `by` and with `all`.
   - **Health:** counts a failing invoked command.
 - **Tests that assert whole lines** pass their own `env`, so a run under Claude Code or CI does not add `by`.
-- **Unchanged output:** with no actor and no invoke, the line written and `art history` equal 1.4.0's, and existing expectations stay unedited. The one intended flip is `src/cli/audit.test.ts` "a command run through ctx.invoke is not a separate line", which now asserts the opposite.
+- **Unchanged output:** with no actor and no invoke, the line written and `art history` equal 1.4.0's, and existing expectations stay unedited. The intended edits: `src/cli/audit.test.ts` "a command run through ctx.invoke is not a separate line" now asserts the opposite, and the `selectHistory` tests of `src/cli/history.test.ts` move to `historyRows`.
 
 ## Decisions
 
