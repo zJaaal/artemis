@@ -3,9 +3,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { AUDIT_FILE_NAME, EXIT_CODE } from '../constants.js';
+import { AUDIT_ACTOR_MAX_LENGTH, AUDIT_FILE_NAME, EXIT_CODE } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
-import type { AuditLine } from '../models.js';
+import type { AuditLine, ReadHistoryOptions } from '../models.js';
 import { RUN_MS, OVER_LIMIT } from '../test/constants.js';
 import { createTempFolders } from '../test/temp.js';
 import { thrownBy } from '../test/thrown.js';
@@ -76,6 +76,46 @@ describe('readHistory: what it returns', () => {
         );
 
         expect(readHistory(file).entries).toHaveLength(HISTORY_DEFAULT_LIMIT);
+    });
+});
+
+describe('readHistory: by', () => {
+    test('keeps the runs of one actor', () => {
+        const file = trailWith([line({ by: 'hefesto', ms: 1 }), line({ ms: 2 })]);
+
+        expect(readHistory(file, { by: 'hefesto' }).entries.map((entry) => entry.ms)).toEqual([1]);
+    });
+
+    test('a long name matches what was cut when it was written', () => {
+        const file = trailWith([line({ by: 'a'.repeat(AUDIT_ACTOR_MAX_LENGTH) })]);
+        const long = 'a'.repeat(AUDIT_ACTOR_MAX_LENGTH + 1);
+
+        expect(readHistory(file, { by: long }).entries).toHaveLength(1);
+    });
+});
+
+describe('readHistory: invoked runs', () => {
+    const invoking = (): string =>
+        trailWith([
+            line({ command: 'flags', time: 't2', parent: 'w' }),
+            line({ command: 'wait', time: 't1', id: 'w' })
+        ]);
+
+    const commandsOf = (file: string, options: ReadHistoryOptions = {}): string[] =>
+        readHistory(file, options).entries.map((entry) => entry.command);
+
+    test('are left out by default', () => {
+        expect(commandsOf(invoking())).toEqual(['wait']);
+    });
+
+    test('all gives every line, flat, newest first', () => {
+        expect(commandsOf(invoking(), { all: true })).toEqual(['flags', 'wait']);
+    });
+
+    test('session keeps the runs of one session', () => {
+        const file = trailWith([line({ session: 'one', ms: 1 }), line({ ms: 2 })]);
+
+        expect(readHistory(file, { session: 'one' }).entries.map((entry) => entry.ms)).toEqual([1]);
     });
 });
 

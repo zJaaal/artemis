@@ -12,8 +12,8 @@ import {
     HISTORY_WORD,
     NOTHING_RECORDED
 } from './constants.js';
-import { historyLine, parseHistoryWords } from './history.js';
-import { readHistory } from './read-history.js';
+import { historyRowLine, parseHistoryWords } from './history.js';
+import { readHistoryRows } from './read-history.js';
 import { projectOrThrow } from './project.js';
 import { resolveSettings, resolveStateDir } from './settings.js';
 import { shadowsWord } from './shadow.js';
@@ -56,8 +56,8 @@ export function writeHistoryHelp(host: CliOptions, json: boolean, bin: string | 
 }
 
 /**
- * `history [command words]... [--limit <n>] [--json] [--quiet]`: the runs the audit trail recorded,
- * newest first. A word of the binary itself, like `state`: it needs a project, but not a commands
+ * `history [command words]... [--limit <n>] [--by <actor>] [--session <id>] [--all] [--json]
+ * [--quiet]`: the runs the audit trail recorded, newest first. A word of the binary itself, like `state`: it needs a project, but not a commands
  * folder that loads. The caller has read the words (and answered `--help`) and found the project
  * and its settings: from the current folder on the shipped route, from the bin file of a published
  * tool that turned auditing on.
@@ -72,12 +72,19 @@ export const historyCommand: HistoryCommandFn = async (parsed, host, { project, 
 
     const commandId = await commandIdOf(commandsDir, parsed.command);
     const file = path.join(resolveStateDir(project), AUDIT_FILE_NAME);
-    const { entries, skipped } = readHistory(file, { command: commandId, limit: parsed.limit });
+
+    const { rows, entries, skipped } = readHistoryRows(file, {
+        command: commandId,
+        by: parsed.by,
+        session: parsed.session,
+        limit: parsed.limit,
+        all: parsed.all
+    });
 
     printResult(io, {
         json: parsed.json,
         command: HISTORY_WORD,
-        text: entries.length ? entries.map(historyLine).join(NEWLINE) : NOTHING_RECORDED,
+        text: rows.length ? rows.map(historyRowLine).join(NEWLINE) : NOTHING_RECORDED,
         result: { entries, skipped }
     });
 

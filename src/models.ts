@@ -304,7 +304,7 @@ export type ContextParts = {
     registry: Registry;
     invoke: InvokeFn;
     /** Where `ctx.plan` collects its steps: shared with the commands this one invokes. */
-    plan: string[];
+    addStep: AddStepFn;
     /** The name help shows (`art`): put in front of every line `ctx.next` is given. */
     bin: string;
     /** Where `ctx.next` collects its lines; the caller reads them after the command succeeds. */
@@ -676,6 +676,7 @@ export type IsGlobalFlagTokenFn = (token: string) => boolean;
 export type BeforeTerminatorFn = (argv: readonly string[]) => string[];
 export type JsonRequestedFn = (argv: readonly string[]) => boolean;
 /** The exit code of a failure: the one a tagged error carries when it is a failure code, else 1. */
+export type ExitCodeOfFn = (error: unknown) => ExitCode;
 export type FailureCodeOfFn = (value: unknown) => ExitCode;
 /** `extraNames` are words the registry does not know but a caller may mean (the binary's built-ins). */
 export type SuggestFn = (
@@ -1035,7 +1036,7 @@ export type ExecRun = {
     /** The children this command started that have not ended yet: killed when its `run` ends. */
     children: Set<ChildHandle>;
     /** Where a skipped call adds itself under `--dry-run`. */
-    plan: string[];
+    addStep: AddStepFn;
     /** The folder the run was given: where a child starts, and what a relative `cwd` is relative to. */
     cwd?: string | undefined;
 };
@@ -1296,7 +1297,7 @@ export type HostOptions = Pick<
 >;
 
 /** What a run resolved from the host options and the process, before any command is looked at. */
-export type Environment = { io: IO; style: Style; canPrompt: boolean };
+export type Environment = { io: IO; style: Style; canPrompt: boolean; env: NodeJS.ProcessEnv };
 
 export type World = Environment & { bin: string; cwd?: string | undefined };
 
@@ -1322,12 +1323,61 @@ export type AuditDraft = {
     argv?: string[];
     /** What the parser read, once the words parsed: it knows `-fy` is `--yes`. A usage error has none, and the tokens stand in. */
     global?: Pick<GlobalFlags, 'dryRun' | 'yes'>;
+    /** Made when the command starts; on the line only when it turns out to be a caller. */
+    id?: string | undefined;
+    /** Set when one of its `ctx.invoke` calls reached the invoked command. */
+    isCaller?: true;
+    /** The `id` of the command that invoked this one. */
+    parent?: string | undefined;
 };
+
+/**
+ * Who ran a command, and in which session. `byGuessed` when the name was not declared. A declared
+ * session can be there with no `by`.
+ */
+export type Actor = { by?: string; byGuessed?: true; session?: string };
+
+/** A rule whose variable gives away an agent or a CI: the name is the rule's. */
+export type AgentMarkerRule = {
+    variable: string;
+    actor: string;
+    /** The variable that holds the session, read when this rule names the actor. */
+    session?: string;
+} & (
+    | { is: string }
+    /** Present, and not a value that says off. */
+    | { set: true }
+    /** Present, and none of these values. */
+    | { isNot: readonly string[] }
+);
+
+/** A rule whose value is the name. `declared` is kept as typed; `knownOnly` takes only known agents. */
+export type NamingRule = {
+    variable: string;
+    nameFromValue: true;
+    declared?: true;
+    knownOnly?: true;
+};
+
+export type ActorRule = AgentMarkerRule | NamingRule;
+
+/** The actor a rule found, and the variable that may hold its session. */
+export type ActorMatch = { actor: Actor; sessionVariable: string | undefined };
+
+/** The name a value of `AI_AGENT` or `AGENT` gives, if it gives one. */
+export type AgentNameOfFn = (value: string) => string | undefined;
+
+export type ActorNameFn = (value: string) => string;
+export type ActorOfFn = (env: NodeJS.ProcessEnv) => Actor | undefined;
 
 /** One line of the audit trail. `plan` only on a dry run, `error` only on a failure. */
 export type AuditLine = {
     time: string;
     command: string;
+    by?: string;
+    byGuessed?: true;
+    /** The session of whoever ran it, when known. */
+    session?: string;
     argv: string[];
     ran: boolean;
     dryRun: boolean;
@@ -1336,11 +1386,16 @@ export type AuditLine = {
     ms: number;
     plan?: string[];
     error?: string;
+    /** Only on a caller: a run that invoked another command. */
+    id?: string;
+    /** Only on an invoked command: the `id` of its caller. */
+    parent?: string;
 };
 
 /** What `buildAuditLine` is made from. */
 export type AuditFacts = {
     commandId: string;
+    actor?: Actor | undefined;
     draft: AuditDraft;
     startedAt: number;
     endedAt: number;
@@ -1352,13 +1407,12 @@ export type AuditFacts = {
 /** Appends one line to the audit file, rotating it first when it is full. Throws when it cannot write. */
 export type AppendAuditFn = (file: string, line: string) => void;
 
-/** How a run ended, for its audit line: when it started, its exit code, what failed it, its plan, and whether warnings are hidden. */
+/** How a run ended, for its audit line: when it started, its exit code, what failed it and its plan. */
 export type AuditOutcome = {
     startedAt: number;
     code: number;
     error: unknown;
     plan: readonly string[];
-    quiet: boolean;
 };
 
 /** What a manifest entry is made of: a command's definition or a built-in, with its id and usage. */
@@ -1384,11 +1438,42 @@ export type BuildAuditLineFn = (facts: AuditFacts) => AuditLine;
 export type AuditRead = { entries: AuditLine[]; skipped: number };
 export type ParseAuditTextFn = (text: string) => AuditRead;
 
-/** Where the audit line goes, and the clock. Edges, injected so a test fakes them. */
+export type NewRunIdFn = () => string;
+
+/** Where the audit line goes, the clock and the ids. Edges, injected so a test fakes them. */
 export type AuditEdges = {
     append: (file: string, line: string) => void;
     now: () => number;
+    newRunId: NewRunIdFn;
 };
+
+/** What one audit line is recorded from; the recorder adds the actor and the end of the clock. */
+export type RecordFacts = Omit<AuditFacts, 'actor' | 'endedAt' | 'error'> & {
+    /** What failed the command, if anything did. */
+    error: unknown;
+};
+
+/** The one writer of a run's audit lines. */
+export type Recorder = Pick<AuditEdges, 'now' | 'newRunId'> & {
+    record: (facts: RecordFacts) => void;
+};
+
+export type RecorderParts = {
+    file: string;
+    edges: AuditEdges;
+    actor: Actor | undefined;
+    quiet: boolean;
+    io: IO;
+    style: Style;
+};
+
+export type CreateRecorderFn = (parts: RecorderParts) => Recorder;
+
+/** Adds one step to the plan of a dry run. */
+export type AddStepFn = (step: string) => void;
+
+/** What one command execution fills in as it goes: its line's draft and where its plan steps go. */
+export type Execution = { draft: AuditDraft; addStep: AddStepFn };
 
 /** What one run collects across the commands it invokes: the dry-run plan. */
 export type RunScope = {
@@ -1407,6 +1492,8 @@ export type Session = World & {
     state: RunState;
     builtins: readonly Builtin[] | undefined;
     scope: RunScope;
+    /** Without an audit file there is none. */
+    recorder: Recorder | undefined;
 };
 
 /** What help prints as text, and what it prints under --json. */
@@ -1765,6 +1852,12 @@ export type HistoryWords = {
     /** The words of the command id to filter by, joined by spaces; none shows every command. */
     command: string[];
     limit: number;
+    /** `--by`: only the runs of this actor. */
+    by?: string;
+    /** `--session`: only the runs of this session. */
+    session?: string;
+    /** `--all`: the invoked runs under their callers too. */
+    all?: true;
     json: boolean;
     help: boolean;
     quiet: boolean;
@@ -1772,11 +1865,29 @@ export type HistoryWords = {
 
 export type ParseHistoryWordsFn = (words: readonly string[]) => HistoryWords;
 
-/** The newest runs first: those of one command id when given, at most `limit`. */
-export type SelectHistoryFn = (
+/** Which runs to show. */
+export type HistorySelection = {
+    /** One command id: every one of its runs, invoked or not, flat. */
+    commandId: string | undefined;
+    by?: string | undefined;
+    session?: string | undefined;
+    /** How many top-level runs; with a command id, how many runs. */
+    limit: number;
+    all?: boolean | undefined;
+};
+
+/** One run to show: how deep it sits under its caller, and how many commands it invoked. */
+export type HistoryRow = { entry: AuditLine; depth: number; invoked: number };
+
+export type HistoryRowsFn = (
     entries: readonly AuditLine[],
-    selection: { commandId: string | undefined; limit: number }
-) => AuditLine[];
+    selection: HistorySelection
+) => HistoryRow[];
+
+/** The lines newest first by `time`; lines of the same time in reverse file order. */
+export type NewestFirstFn = (entries: readonly AuditLine[]) => AuditLine[];
+
+export type HistoryRowLineFn = (row: HistoryRow) => string;
 
 export type HistoryLineFn = (entry: AuditLine) => string;
 
@@ -1789,14 +1900,26 @@ export type HistoryCommandFn = (
     context: HistoryContext
 ) => Promise<number>;
 
-/** What `readHistory` takes besides the file: one command id, and how many runs at most. */
-export type ReadHistoryOptions = { command?: string | undefined; limit?: number | undefined };
+/** What `readHistory` takes besides the file: which runs, how many at most, and `all` for the invoked ones. */
+export type ReadHistoryOptions = {
+    command?: string | undefined;
+    by?: string | undefined;
+    session?: string | undefined;
+    limit?: number | undefined;
+    all?: boolean | undefined;
+};
 
 /** The runs `readHistory` found, newest first, and how many lines of the file were not runs. */
 export type HistoryRead = { entries: AuditLine[]; skipped: number };
 
 /** The recorded runs of an audit file, newest first. A missing file has none. */
 export type ReadHistoryFn = (auditFile: string, options?: ReadHistoryOptions) => HistoryRead;
+
+/** What `art history` reads: the rows its text prints, and the entries `--json` returns. */
+export type ReadHistoryRowsFn = (
+    auditFile: string,
+    options?: ReadHistoryOptions
+) => HistoryRead & { rows: HistoryRow[] };
 
 // ---------------------------------------------------------------------------------------------
 // `art new`

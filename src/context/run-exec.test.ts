@@ -407,7 +407,7 @@ describe('ctx.exec: a program that was not found and was stopped by the run', ()
         },
         log: undefined,
         children: new Set<never>(),
-        plan: []
+        addStep: () => undefined
     };
 
     const outcome = {

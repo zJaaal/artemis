@@ -22,6 +22,34 @@ afterEach(() => folders.cleanUp());
 const START = Date.parse('2026-11-13T10:02:11.391Z');
 const COMMAND_MS = 250;
 
+/** The ids a run hands out, in the order its commands start. */
+const FIRST_ID = 'aaaaaaaa';
+const SECOND_ID = 'bbbbbbbb';
+const THIRD_ID = 'cccccccc';
+
+const listedIds = (): (() => string) => {
+    const ids = [FIRST_ID, SECOND_ID, THIRD_ID];
+
+    return () => ids.shift() ?? '';
+};
+
+/** A command that does what `body` says, in an async `run({ ctx })`. */
+const writeCaller = (root: string, name: string, body: string, fields = ''): void =>
+    writeCommand(
+        path.join(root, 'commands'),
+        name,
+        `import { defineCommand } from '@zjaaal/artemis';
+
+export default defineCommand({
+    description: 'Invokes other commands',
+    ${fields}
+    run: async ({ ctx }) => {
+        ${body}
+    }
+});
+`
+    );
+
 /** A clock that says START the first time and START + COMMAND_MS after: a run lasts exactly that. */
 const steppedClock = (): (() => number) => {
     const calls: number[] = [];
@@ -33,7 +61,12 @@ const steppedClock = (): (() => number) => {
     };
 };
 
-const art = async (argv: string[], cwd: string, audit?: Partial<AuditEdges>) => {
+const art = async (
+    argv: string[],
+    cwd: string,
+    audit?: Partial<AuditEdges>,
+    env: NodeJS.ProcessEnv = {}
+) => {
     const stdout = createSink();
     const stderr = createSink();
 
@@ -42,10 +75,10 @@ const art = async (argv: string[], cwd: string, audit?: Partial<AuditEdges>) => 
         cwd,
         stdout,
         stderr,
-        env: {},
+        env,
         interactive: false,
         color: false,
-        audit: { now: steppedClock(), ...audit }
+        audit: { now: steppedClock(), newRunId: listedIds(), ...audit }
     });
 
     return { code, out: stdout.text, err: stderr.text };
@@ -197,6 +230,74 @@ describe('the audit trail: one line per run of a project command', () => {
     });
 });
 
+describe('the audit trail: who ran it', () => {
+    test('a declared actor is on the line, after the command', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--json'], root, undefined, { ARTEMIS_ACTOR: 'hefesto' });
+
+        expect(Object.entries(trailOf(root)[0] ?? {}).slice(1, 3)).toEqual([
+            ['command', 'greet'],
+            ['by', 'hefesto']
+        ]);
+    });
+
+    test('a guessed actor is marked', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--json'], root, undefined, { CLAUDECODE: '1' });
+
+        expect(trailOf(root)[0]).toMatchObject({ by: 'claude-code', byGuessed: true });
+    });
+
+    test('a usage error carries the actor too', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--bogus', '--json'], root, undefined, { ARTEMIS_ACTOR: 'hefesto' });
+
+        expect(trailOf(root)[0]).toMatchObject({ ran: false, by: 'hefesto' });
+    });
+});
+
+describe('the audit trail: the session', () => {
+    test('is on the line when the agent has one', async () => {
+        const root = projectRoot();
+        const env = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 's-1' };
+
+        await art(['greet', '--json'], root, undefined, env);
+
+        expect(trailOf(root)[0]?.session).toBe('s-1');
+    });
+
+    test('a declared session is on the line with no actor', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--json'], root, undefined, { ARTEMIS_SESSION: 'job-7' });
+
+        expect([trailOf(root)[0]?.session, trailOf(root)[0]?.by]).toEqual(['job-7', undefined]);
+    });
+
+    test('history --session finds a run that has a session and no actor', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--json'], root, undefined, { ARTEMIS_SESSION: 'job-7' });
+        await art(['greet', '--json'], root);
+
+        const result = await art(['history', '--session', 'job-7', '--json'], root);
+
+        expect(JSON.parse(result.out).result.entries).toMatchObject([{ session: 'job-7' }]);
+    });
+
+    test('no other variable of the environment reaches the line', async () => {
+        const root = projectRoot();
+        const env = { CLAUDECODE: '1', GITHUB_TOKEN: 'ghp_not_for_the_trail' };
+
+        await art(['greet', '--json'], root, undefined, env);
+
+        expect(JSON.stringify(trailOf(root))).not.toContain('ghp_not_for_the_trail');
+    });
+});
+
 describe('the audit trail: flags the parser reads', () => {
     const grouped = (): string => {
         const root = projectRoot();
@@ -284,24 +385,204 @@ describe('the audit trail: what is not recorded', () => {
 
         expect(trailOf(root)).toEqual([]);
     });
+});
 
-    test('a command run through ctx.invoke is not a separate line', async () => {
+describe('the audit trail: invoked commands', () => {
+    test('a command run through ctx.invoke has its own line, linked to its caller', async () => {
         const root = projectRoot();
 
-        fs.writeFileSync(
-            path.join(root, 'commands', 'both.js'),
-            `import { defineCommand } from '@zjaaal/artemis';
+        writeCaller(root, 'both', "return ctx.invoke('greet', ['x']);");
 
-export default defineCommand({
-    description: 'Runs greet',
-    run: ({ ctx }) => ctx.invoke('greet', ['x'])
-});
-`
+        await art(['both', '--json'], root);
+
+        expect(trailOf(root)).toMatchObject([
+            { command: 'greet', argv: ['x'], ran: true, parent: FIRST_ID },
+            { command: 'both', id: FIRST_ID }
+        ]);
+    });
+
+    test('each invoke is one line, all of them under the same caller', async () => {
+        const root = projectRoot();
+
+        writeCaller(
+            root,
+            'both',
+            "await ctx.invoke('greet', ['a']); await ctx.invoke('greet', ['b']);"
         );
 
         await art(['both', '--json'], root);
 
-        expect(trailOf(root).map((line) => line.command)).toEqual(['both']);
+        expect(trailOf(root).map((line) => [line.argv, line.parent])).toEqual([
+            [['a'], FIRST_ID],
+            [['b'], FIRST_ID],
+            [[], undefined]
+        ]);
+    });
+
+    test('a run that invoked nothing has no id', async () => {
+        const root = projectRoot();
+
+        await art(['greet', '--json'], root);
+
+        expect(trailOf(root)[0]).not.toHaveProperty('id');
+    });
+
+    test('a chained invoke points at its inner caller, which has its own id', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'middle', "return ctx.invoke('greet');");
+        writeCaller(root, 'outer', "return ctx.invoke('middle');");
+
+        await art(['outer', '--json'], root);
+
+        expect(trailOf(root).map(({ command, id, parent }) => [command, id, parent])).toEqual([
+            ['greet', undefined, SECOND_ID],
+            ['middle', SECOND_ID, FIRST_ID],
+            ['outer', FIRST_ID, undefined]
+        ]);
+    });
+
+    test('the words of the invoke are kept without the global flags', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "return ctx.invoke('greet', ['x', '--quiet']);");
+
+        await art(['both', '--json'], root);
+
+        expect(trailOf(root)[0]?.argv).toEqual(['x']);
+    });
+
+    test('an invoked dry run carries its own steps, and the caller keeps all of them', async () => {
+        const root = projectRoot();
+
+        writeCaller(
+            root,
+            'plans',
+            "ctx.plan('first'); await ctx.invoke('db reset');",
+            'dryRun: true,'
+        );
+
+        await art(['plans', '--dry-run', '--json'], root);
+
+        expect(trailOf(root).map((line) => [line.dryRun, line.plan])).toEqual([
+            [true, ['delete .data/db.json']],
+            [true, ['first', 'delete .data/db.json']]
+        ]);
+    });
+
+    test('concurrent invoked dry runs keep their own plans, and the caller has them as made', async () => {
+        const root = projectRoot();
+
+        const twoSteps = (name: string): void =>
+            writeCaller(
+                root,
+                name,
+                `ctx.plan('${name} 1'); await null; ctx.plan('${name} 2');`,
+                'dryRun: true,'
+            );
+
+        twoSteps('one');
+        twoSteps('two');
+
+        writeCaller(
+            root,
+            'both',
+            "await Promise.all([ctx.invoke('one'), ctx.invoke('two')]);",
+            'dryRun: true,'
+        );
+
+        await art(['both', '--dry-run', '--json'], root);
+
+        expect(trailOf(root).map((line) => [line.command, line.plan])).toEqual([
+            ['one', ['one 1', 'one 2']],
+            ['two', ['two 1', 'two 2']],
+            ['both', ['one 1', 'two 1', 'one 2', 'two 2']]
+        ]);
+    });
+
+    test('an invoked refusal has ran false', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "return ctx.invoke('db reset');");
+
+        await art(['both', '--json'], root);
+
+        expect(trailOf(root)[0]).toMatchObject({
+            command: 'db reset',
+            ran: false,
+            exitCode: EXIT_CODE.FAILED,
+            parent: FIRST_ID
+        });
+    });
+
+    test('an invoked failure has its exit code and its error', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "return ctx.invoke('boom');");
+
+        await art(['both', '--json'], root);
+
+        expect(trailOf(root)[0]).toMatchObject({
+            command: 'boom',
+            ran: true,
+            exitCode: EXIT_CODE.FAILED,
+            error: 'it failed'
+        });
+    });
+
+    test('an invoked command inherits yes', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "return ctx.invoke('db reset');");
+
+        await art(['both', '--yes', '--json'], root);
+
+        expect(trailOf(root)[0]).toMatchObject({ command: 'db reset', yes: true, ran: true });
+    });
+
+    test('an invoked line carries the actor of the run', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "return ctx.invoke('greet');");
+
+        await art(['both', '--json'], root, undefined, { ARTEMIS_ACTOR: 'hefesto' });
+
+        expect(trailOf(root).map((line) => line.by)).toEqual(['hefesto', 'hefesto']);
+    });
+
+    test.each([
+        { name: 'a bad argument', invoke: "ctx.invoke('greet', ['--bogus'])" },
+        { name: 'an unknown command', invoke: "ctx.invoke('nope')" },
+        { name: '--help', invoke: "ctx.invoke('greet', ['--help'])" },
+        { name: '--dry-run it does not support', invoke: "ctx.invoke('greet', ['--dry-run'])" }
+    ])('an invoke that fails before it starts has no line: $name', async ({ invoke }) => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', `return ${invoke};`);
+
+        await art(['both', '--json'], root);
+
+        expect(trailOf(root).map((line) => [line.command, line.id])).toEqual([['both', undefined]]);
+    });
+
+    test('an invoked line is written when its invoke ends, before the result is printed', async () => {
+        const root = projectRoot();
+        const order: string[] = [];
+
+        writeCaller(root, 'both', "await ctx.invoke('greet');");
+
+        await cli({
+            argv: ['both', '--json'],
+            cwd: root,
+            stdout: { write: () => order.push('stdout') },
+            stderr: createSink(),
+            env: {},
+            interactive: false,
+            color: false,
+            audit: { append: () => order.push('audit') }
+        });
+
+        expect(order).toEqual(['audit', 'stdout', 'audit']);
     });
 });
 
@@ -434,6 +715,16 @@ describe('the audit trail: rotation and failed writes', () => {
         const root = projectRoot();
 
         expect((await art(['boom', '--json'], root, failing)).code).toBe(EXIT_CODE.FAILED);
+    });
+
+    test('a run with several lines that all fail to be written warns once', async () => {
+        const root = projectRoot();
+
+        writeCaller(root, 'both', "await ctx.invoke('greet'); await ctx.invoke('greet');");
+
+        const result = await art(['both', '--json'], root, failing);
+
+        expect(result.err.split('could not write the audit trail')).toHaveLength(2);
     });
 
     test('the line is written after the envelope is printed', async () => {

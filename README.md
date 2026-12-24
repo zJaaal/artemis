@@ -70,6 +70,7 @@ It is not for one-off scripts, it will not lower your token bill, and it is not 
 - **A confirmation stops accidents, not decisions.** An agent can pass `--yes` itself, and nothing in Artemis stops it from running a database client or `rm` directly. That is what [the permission settings](#keeping-agents-on-the-commands) are for.
 - **Agents do not write commands unless asked.** The `SKILL.md` that `art skill` writes tells agents to turn a repeated job into a command; capable models sometimes act on it after doing the same job a few times, most do not. Ask for a command when you want one.
 - **It is not a sandbox.** Commands run with your permissions, like any script. Review the ones an agent writes.
+- **Your data stays on your machine.** The audit trail is a local file, and it keeps every run exactly as it was typed, arguments included, so mind personal data and secrets in arguments. Artemis collects nothing and sends nothing anywhere. See [what the trail keeps](https://github.com/zJaaal/artemis/blob/main/docs/cli.md#what-the-trail-keeps).
 
 ## Compared with what you might use instead
 

@@ -161,7 +161,7 @@ async function startDetached(
     options: ExecDetachedOptions
 ): Promise<ExecDetachedResult> {
     if (isSkipped(run, false)) {
-        run.plan.push(detachedPlannedLine(command, args, options.logFile));
+        run.addStep(detachedPlannedLine(command, args, options.logFile));
 
         return { pid: null, skipped: true };
     }
@@ -197,7 +197,7 @@ async function runChild(
     const readOnly = options.readOnly === true;
 
     if (isSkipped(run, readOnly)) {
-        run.plan.push(plannedLine(command, args, options.cwd));
+        run.addStep(plannedLine(command, args, options.cwd));
 
         return { code: 0, output: '', skipped: true };
     }

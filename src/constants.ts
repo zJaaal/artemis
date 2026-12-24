@@ -1,6 +1,6 @@
 import type { StdioOptions } from 'node:child_process';
 
-import type { ExecMode, FlagDefinition, StyleCodes } from './models.js';
+import type { ActorRule, AgentMarkerRule, ExecMode, FlagDefinition, StyleCodes } from './models.js';
 
 export const BYTES_PER_KB = 1024;
 /** Where the words of the command line start in `process.argv`: after node and the script. */
@@ -396,6 +396,122 @@ export const AUDIT_ROTATED_FILE_NAME = 'audit.1.jsonl';
 export const AUDIT_MAX_BYTES = BYTES_PER_KB * BYTES_PER_KB;
 export const AUDIT_CONFIG_KEY = 'audit';
 export const AUDIT_WRITE_WARNING = 'could not write the audit trail';
+
+/** The variable whoever starts an agent sets to name it in the trail, and the one for its session. */
+export const AUDIT_ACTOR_VARIABLE = 'ARTEMIS_ACTOR';
+export const AUDIT_SESSION_VARIABLE = 'ARTEMIS_SESSION';
+/** How many hexadecimal characters the id that links invoked lines to their caller has. */
+export const AUDIT_ID_LENGTH = 8;
+
+/** An actor's name, and a session's id, is cut at this many characters. */
+export const AUDIT_ACTOR_MAX_LENGTH = 64;
+
+/** Values that say a variable is off, once trimmed and lowercased. */
+export const AGENT_FALSY = ['', '0', 'false', 'no', 'off'] as const;
+/** Values that say an agent is there without naming it. */
+export const AGENT_UNNAMED = ['1', 'true', 'yes', 'on'] as const;
+/** What a value of `AI_AGENT` or `AGENT` may look like. */
+export const AGENT_NAME_PATTERN = new RegExp(`^[a-z0-9_@.-]{1,${AUDIT_ACTOR_MAX_LENGTH}}$`);
+/** Spellings that name an agent the trail knows by another name. */
+export const AGENT_NAME_ALIASES = {
+    github_copilot_vscode_agent: 'github-copilot',
+    'github-copilot-cli': 'github-copilot',
+    copilot: 'github-copilot'
+} as const;
+/** What follows an agent's name in a value: `devin@1`, `claude-code_2-1-325_agent`. */
+export const AGENT_VERSION_MARK = '@';
+export const AGENT_DETAIL_MARK = '_';
+
+/** The variable that holds each agent's session. */
+export const AGENT_SESSION_VARIABLES = {
+    'claude-code': 'CLAUDE_CODE_SESSION_ID',
+    codex: 'CODEX_THREAD_ID',
+    amp: 'AMP_CURRENT_THREAD_ID',
+    'github-copilot': 'COPILOT_AGENT_SESSION_ID',
+    opencode: 'OPENCODE_SESSION_ID'
+} as const;
+
+/**
+ * The variables agents set for themselves, read in order. Wrappers and derivatives come before the
+ * tool they wrap, because they set its marker too. Their actors are the agent names known to `AGENT`.
+ */
+export const AGENT_MARKER_RULES = [
+    { variable: 'CLAUDE_CODE_IS_COWORK', actor: 'claude-cowork', set: true },
+    {
+        variable: 'AMP_CURRENT_THREAD_ID',
+        actor: 'amp',
+        set: true,
+        session: AGENT_SESSION_VARIABLES.amp
+    },
+    { variable: 'QWEN_CODE', actor: 'qwen-code', is: '1' },
+    { variable: 'KILO', actor: 'kilo', is: '1' },
+    {
+        variable: 'CLAUDECODE',
+        actor: 'claude-code',
+        is: '1',
+        session: AGENT_SESSION_VARIABLES['claude-code']
+    },
+    { variable: 'GEMINI_CLI', actor: 'gemini-cli', is: '1' },
+    {
+        variable: 'CODEX_THREAD_ID',
+        actor: 'codex',
+        set: true,
+        session: AGENT_SESSION_VARIABLES.codex
+    },
+    { variable: 'CODEX_CI', actor: 'codex', set: true, session: AGENT_SESSION_VARIABLES.codex },
+    {
+        variable: 'CODEX_SANDBOX',
+        actor: 'codex',
+        set: true,
+        session: AGENT_SESSION_VARIABLES.codex
+    },
+    { variable: 'CURSOR_AGENT', actor: 'cursor', set: true },
+    { variable: 'CURSOR_EXTENSION_HOST_ROLE', actor: 'cursor', is: 'agent-exec' },
+    {
+        variable: 'COPILOT_CLI',
+        actor: 'github-copilot',
+        is: '1',
+        session: AGENT_SESSION_VARIABLES['github-copilot']
+    },
+    {
+        variable: 'COPILOT_AGENT',
+        actor: 'github-copilot',
+        is: '1',
+        session: AGENT_SESSION_VARIABLES['github-copilot']
+    },
+    {
+        variable: 'COPILOT_AGENT_SESSION_ID',
+        actor: 'github-copilot',
+        set: true,
+        session: AGENT_SESSION_VARIABLES['github-copilot']
+    },
+    { variable: 'OPENCODE', actor: 'opencode', is: '1', session: AGENT_SESSION_VARIABLES.opencode },
+    { variable: 'GOOSE_TERMINAL', actor: 'goose', is: '1' },
+    { variable: 'AUGMENT_AGENT', actor: 'augment', set: true },
+    { variable: 'CLINE_ACTIVE', actor: 'cline', is: 'true' },
+    { variable: 'ROO_ACTIVE', actor: 'roo', is: 'true' },
+    { variable: 'ANTIGRAVITY_AGENT', actor: 'antigravity', set: true },
+    { variable: 'CRUSH', actor: 'crush', is: '1' },
+    { variable: 'PI_CODING_AGENT', actor: 'pi', is: 'true' },
+    { variable: 'TRAE_AI_SHELL_ID', actor: 'trae', set: true },
+    { variable: 'JUNIE_DATA', actor: 'junie', set: true }
+] as const satisfies readonly AgentMarkerRule[];
+
+/**
+ * Who runs, read from the environment: the first rule that gives a name wins. A detected agent is
+ * only a label, never a permission. Sources, as read on 2026-12-24: agents.md issue 136, std-env
+ * `src/agents.ts`, `@vercel/detect-agent`, agent-detect/ai-agent-detect,
+ * sunsided/detect-coding-agent and iloveitaly/is-ai-agent.
+ */
+export const AUDIT_ACTOR_RULES = [
+    { variable: AUDIT_ACTOR_VARIABLE, nameFromValue: true, declared: true },
+    { variable: 'AI_AGENT', nameFromValue: true },
+    // Too generic a name to trust a value the table does not know
+    { variable: 'AGENT', nameFromValue: true, knownOnly: true },
+    ...AGENT_MARKER_RULES,
+    { variable: 'GITHUB_ACTIONS', actor: 'github-actions', is: 'true' },
+    { variable: 'CI', actor: 'ci', isNot: ['false', '0'] }
+] as const satisfies readonly ActorRule[];
 export const NEWLINE = '\n';
 export const POSIX_SEPARATOR = '/';
 export const PARENT_FOLDER = '..';
