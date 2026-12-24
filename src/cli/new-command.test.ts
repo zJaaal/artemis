@@ -4,7 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { EXIT_CODE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
+import { READ_ONLY_MODE, ROOT_UID } from '../test/constants.js';
 import type { Envelope } from '../test/models.js';
+import { withMode } from '../test/permissions.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
@@ -12,6 +14,7 @@ import { NEW_USAGE_LINE, TYPE_WARNING } from './constants.js';
 import { cli } from './index.js';
 
 const folders = createTempFolders();
+const isRoot = process.getuid?.() === ROOT_UID;
 
 afterEach(() => folders.cleanUp());
 
@@ -509,12 +512,10 @@ describe('art new: the command listing', () => {
         expect((await art(ADD, root)).err).toMatch(/Warning: .*bad\.js/);
     });
 
-    test('a block it cannot write is a warning, and it exits 0', async () => {
+    test.skipIf(isRoot)('a block it cannot write is a warning, and it exits 0', async () => {
         const root = await listedProject();
 
-        fs.chmodSync(agentsFile(root), 0o444);
-
-        const run = await art(ADD, root);
+        const run = await withMode(agentsFile(root), READ_ONLY_MODE, () => art(ADD, root));
 
         expect([run.code, run.err]).toEqual([
             EXIT_CODE.OK,

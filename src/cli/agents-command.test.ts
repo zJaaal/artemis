@@ -11,15 +11,18 @@ import {
     LISTING_START_LINE,
     NEW_AGENTS_TITLE
 } from '../constants.js';
+import { READ_ONLY_MODE, ROOT_UID } from '../test/constants.js';
 import type { Envelope } from '../test/models.js';
+import { withMode } from '../test/permissions.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
 import { pointerText } from './agent-pointer.js';
-import { AGENTS_FILE_HINT } from './constants.js';
+import { AGENTS_APPEARED_REASON, AGENTS_FILE_HINT } from './constants.js';
 import { cli } from './index.js';
 
 const folders = createTempFolders();
+const isRoot = process.getuid?.() === ROOT_UID;
 
 afterEach(() => folders.cleanUp());
 
@@ -249,18 +252,37 @@ describe('art agents: failures', () => {
         });
     });
 
-    test('a file it cannot write exits 1 with the hint', async () => {
+    test.skipIf(isRoot)('a file it cannot write exits 1 with the hint', async () => {
         const root = newProject();
 
         fs.writeFileSync(agentsFile(root), '# A\n');
-        fs.chmodSync(agentsFile(root), 0o444);
+
+        const run = await withMode(agentsFile(root), READ_ONLY_MODE, () =>
+            art(['agents', '--json'], root)
+        );
+
+        expect([run.code, envelope(run.out)]).toEqual([
+            EXIT_CODE.FAILED,
+            expect.objectContaining({
+                error: expect.stringContaining(`Could not write ${agentsFile(root)}`),
+                hint: AGENTS_FILE_HINT
+            })
+        ]);
+    });
+
+    // A link to nowhere reads as a missing file and refuses an exclusive create, as a file that
+    // appears between the two does
+    test('a new AGENTS.md that appears during the run exits 1', async () => {
+        const root = newProject();
+
+        fs.symlinkSync('nowhere.md', agentsFile(root));
 
         const run = await art(['agents', '--json'], root);
 
         expect([run.code, envelope(run.out)]).toEqual([
             EXIT_CODE.FAILED,
             expect.objectContaining({
-                error: expect.stringContaining(`Could not write ${agentsFile(root)}`),
+                error: `Could not write ${agentsFile(root)}: ${AGENTS_APPEARED_REASON}`,
                 hint: AGENTS_FILE_HINT
             })
         ]);
@@ -287,17 +309,21 @@ describe('art agents: the word', () => {
         expect(envelope(stdout.text).result).toEqual({ done: true });
     });
 
-    test('warns about a project command called agents, and does not list it', async () => {
+    test('warns about a project command called agents', async () => {
         const root = newProject();
 
         writeCommand(path.join(root, 'commands'), 'agents', commandSource('aliases: []'));
 
-        const { err } = await art(['agents'], root);
+        expect((await art(['agents'], root)).err).toContain('"agents"');
+    });
 
-        expect([err, read(agentsFile(root)).includes('`npx art agents`\n- ')]).toEqual([
-            expect.stringContaining('"agents"'),
-            false
-        ]);
+    test('does not list a project command called agents', async () => {
+        const root = newProject();
+
+        writeCommand(path.join(root, 'commands'), 'agents', commandSource('aliases: []'));
+        await art(['agents'], root);
+
+        expect(read(agentsFile(root))).not.toContain('- `npx art agents`');
     });
 
     test('doctor reports a project command called agents', async () => {

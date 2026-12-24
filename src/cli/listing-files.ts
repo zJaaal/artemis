@@ -26,14 +26,12 @@ export const readAgentFile: ReadAgentFileFn = (file) => {
 };
 
 function readOne(file: string): AgentFileRead[] {
-    const real = realPathOrResolve(file);
-
     try {
-        const text = readTextIfExists(file);
+        const read = readAgentFile(file);
 
-        return text === undefined ? [] : [{ path: file, real, text }];
+        return read ? [read] : [];
     } catch (error) {
-        return [{ path: file, real, problem: messageOf(error) }];
+        return [{ path: file, real: realPathOrResolve(file), problem: messageOf(error) }];
     }
 }
 

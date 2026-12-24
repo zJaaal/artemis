@@ -34,6 +34,7 @@ import type {
     ListingCheckFn,
     ListingFileFact,
     ListingFileOfFn,
+    ListingProblem,
     PlaceListingFn,
     VisibleManifestFn
 } from '../models.js';
@@ -224,8 +225,6 @@ export const listingFileOf: ListingFileOfFn = (read) => {
 
 /** Whether CLAUDE.md reads AGENTS.md, so it needs no block of its own. */
 export const importsAgents = (text: string): boolean => AGENTS_IMPORT.test(text);
-
-type ListingProblem = { message: string; fix: string };
 
 /** The one sentence and fix of a file, or undefined when its block is the expected one. */
 function problemOf(file: ListingFileFact, expected: string): ListingProblem | undefined {
