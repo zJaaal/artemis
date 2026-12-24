@@ -14,7 +14,7 @@ Put the list in AGENTS.md, and the agent calls the right command first. A list a
 
 **Token rule:**
 - The list is one line per command, and folds to topics in a large project.
-- Nothing is written unless someone runs `art agents`: a project that never runs it gets nothing new, and `art init` is unchanged.
+- **The list appears and stays current without anyone running a command** (owner, 2026-12-24: "my concern is that people will not run agents command"). `art new` places it after `init`'s pointer, and every run of the shipped `art` refreshes a stale one (part 2, "Keeping it current"). `"artemis": { "agentsList": false }` turns that off. A project that has neither `init`'s pointer nor a block gets nothing until someone runs `art agents`.
 
 ## Scope
 
@@ -95,7 +95,8 @@ Rules 2 and 3 give the action `write`.
 - **First placement, only by `art agents`:**
   - **AGENTS.md** gets the block by rule 2, or rule 3 without a pointer. A missing AGENTS.md is created, with `NEW_AGENTS_TITLE`, a blank line and the block, only when CLAUDE.md has no start marker (a broken block counts as having one) and does not get the block in this run. In a project whose only agent file is a CLAUDE.md with the pointer, the block goes there, and no AGENTS.md appears with a second copy.
   - **CLAUDE.md** gets it only by rule 2: when it exists, does not import AGENTS.md (`AGENTS_IMPORT`) and has the pointer. It never gets a block appended, and it is never created.
-- **`art new`** only refreshes (rule 1). It never places a block.
+- **`art new`** refreshes (rule 1), and places the block by rule 2 (`PLACE` mode) in the files that get it first. It never appends by rule 3 and never creates AGENTS.md. This is how a project set up with `art init` gets its list without any extra command.
+- **Every other run** only refreshes (rule 1); see "Keeping it current".
 
 **Edges:**
 - Reading and writing use `readTextIfExists`, `writeText`, `createExclusive` (a new AGENTS.md) and `realPathOrResolve` from `src/edges/files.ts`.
@@ -133,11 +134,49 @@ A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agen
 
 ### `art new`
 
-After it writes the new command's file, `art new` refreshes the block of each file that already has a complete one (rule 1 only; it never places a block where there is none).
+After it writes the new command's file, `art new` brings the list up to date:
+- it refreshes the block of each file that has a complete one (rule 1);
+- it places a block by rule 2 (after `init`'s pointer) in AGENTS.md, and in CLAUDE.md under the first-placement rule, when the file has none.
 
-- **Loading:** `NewCommandFn` returns a promise. `new` imports the commands (`discover`) only when at least one file has a block, and loads nothing otherwise. Load warnings print on stderr, hidden by `--quiet`.
-- **Failures:** any failure of the refresh (reading, loading or writing) is a warning on stderr, `Warning: could not update the command listing in <file>: <reason>` (absolute path), hidden by `--quiet`. A load failure belongs to no single file: then `<file>` is every file with a block, joined with ", ", in one warning. `new` still exits `0`: the command file is written, and that is what `new` promised.
-- **The result:** text prints `Updated the command listing in <file>` after the `Created` line. Under `--json`, the result gains `listing` (absolute paths), only when at least one file was refreshed.
+It never appends (rule 3) and never creates a file. With `agentsList: false` it does neither.
+
+- **Loading:** `NewCommandFn` returns a promise. `new` imports the commands (`discover`) only when it has something to do: a file with a block, or a file with `init`'s pointer and no block. It loads nothing otherwise. Load warnings print on stderr, hidden by `--quiet`.
+- **Failures:** any failure (reading, loading or writing) is a warning on stderr, `Warning: could not update the command listing in <file>: <reason>` (absolute path), hidden by `--quiet`. A load failure belongs to no single file: then `<file>` is every file concerned, joined with ", ", in one warning. `new` still exits `0`: the command file is written, and that is what `new` promised.
+- **The result:** text prints `Wrote the command listing in <file>` (placed) or `Updated the command listing in <file>` (refreshed) after the `Created` line. Under `--json`, the result gains `listing` (absolute paths, placed or refreshed), only when at least one file was.
+
+### Keeping it current
+
+Every run of the shipped `art` that has loaded the project's commands checks the list after the command finishes, and rewrites a block that is stale. That covers a project command, `help` in all its forms, and an unknown command.
+
+- **Only a complete block is refreshed** (rule 1, `REPLACE_ONLY`). Nothing is placed, appended or created, so a project gets text only where `art agents` or `art new` put a block.
+- **Only when stale:** the block is rewritten only when it differs from what would be written now (line endings normalized). Most runs read and compare, and write nothing.
+- **Never under `--dry-run`,** which promises that nothing changes.
+- **Silent:**
+  - nothing on stdout, nothing in the `--json` envelope, and no change to the exit code;
+  - a failure to read or write (a read-only checkout, a CI job, a file being written by a parallel run) is ignored;
+  - `art doctor`'s `listing` check is where a list that could not be refreshed shows up.
+- **Parallel runs:** the write goes through `writeAtomic` on the file's real path (`realPathOrResolve`), so a linked CLAUDE.md stays a link and two runs writing at once leave one complete block. Both write the same text.
+- **Not for a published tool** (`cli({ root })`): it never writes into the project of the user who installed it. Not for `run()` callers either.
+- **Not for the other built-in words** (`init`, `state`, `skill`, `doctor`, `history`): they do not load the commands for this, and `doctor` reports and never fixes. `agents` and `new` do their own writing, as above.
+- **Commands that do not load** are left out, as everywhere. A run whose registry has load errors does not refresh, so a broken file never removes a command from the list by surprise.
+- **Placement:** after the command's own output and audit line, in `src/cli/launch.ts` (the shipped route), through a pure `refreshPlan(files, block)` (in `src/cli/listing.ts`) that returns the files to write. The read and write go through the edges in `src/edges/files.ts`.
+
+### The setting
+
+`"artemis": { "agentsList": false }` in the project's `package.json` turns off the automatic part: `art new` neither places nor refreshes, and runs do not refresh.
+- `art agents` still writes when it is run: running it is asking for it.
+- `art doctor` still checks.
+- `true` (the default) and `false` are the only values. Anything else is the existing error for a bad `artemis` key, and the shape hint in `settings.ts` names `agentsList`.
+
+### `art init`: finding its own pointer
+
+`art init` decides that a file already has its pointer when the file has a line containing both `POINTER_LEAD` and `POINTER_MARKER`, the same rule `placeListing` uses, instead of any mention of `POINTER_MARKER`.
+
+What `init` writes, its result and the rest of its contract do not change. It now adds its pointer in two cases where it used to skip it:
+- a file whose only mention of `help --json --brief` is the block's lead line (`art agents` run before `art init`);
+- a hand-written AGENTS.md that names the command.
+
+A file that already has the pointer still gets nothing.
 
 ### `art doctor`
 
@@ -184,6 +223,13 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - the `art new` and `art doctor` bullets: the refresh, and the `listing` check.
   - **"Calling a command":** one line saying that a project whose AGENTS.md has a command listing (written by `art agents`) can be called directly from it. `help --agents` prints this section under `AGENTS_DOC_MAX_BYTES` (5,120; it is at 4,804), so this line adds at most 315 bytes, and the cap does not move.
   - **"Adding a command":** after the `art new` sentence, add "then `art agents` updates the list in AGENTS.md (`new` does it on its own when the list is there)".
+- **The automatic part, in docs:**
+  - AGENTS.md "Running the CLI": the `art agents` bullet says that `art new` places the list and every run keeps it current, and that `agentsList: false` turns that off;
+  - the settings bullet gains `agentsList`;
+  - docs/cli.md says the same, with the rules of "Keeping it current";
+  - README's sentence becomes "`art new` writes the list of your commands into AGENTS.md and every run keeps it current, so an agent calls the right one first."
+  - CHANGELOG **Added:** "The command list in AGENTS.md is placed by `art new` and kept current by every run (`agentsList: false` turns it off)."
+  - CHANGELOG **Changed:** "`art init` recognises its pointer by both of its phrases."
 - **`src/cli/constants.ts`:** the help text of `agents` (`AGENTS_HELP`, like `SKILL_HELP`); `NEW_HELP` and `DOCTOR_HELP` follow.
 - **`docs/cli.md`:** an `art agents` section with the example block; the new and doctor sections; the lists of the binary's words (around lines 39, 134 and 344) gain `agents`.
 - **The other lists of words:** README.md:154 gains `agents` (and the `new` it lacks today), and `scripts/check-bin.mjs`:368, which asserts the list, gains `agents`.
@@ -262,6 +308,27 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - refreshes an existing block, with `listing` in the JSON;
     - places nothing and loads nothing where there is no block;
     - a refresh that fails warns, and `new` exits 0.
+  - **`art new`, placing:**
+    - after `init`'s pointer, a project with no block gets one;
+    - no pointer and no block: nothing is placed and nothing is loaded;
+    - `agentsList: false`: nothing is placed or refreshed.
+  - **Keeping it current:**
+    - after a command file is added by hand, a run of a project command updates the block;
+    - `help` updates it;
+    - a run with nothing changed writes nothing (the file's mtime is unchanged);
+    - `--dry-run` writes nothing;
+    - a read-only AGENTS.md: the run's output, envelope and exit code are unchanged;
+    - a load error: no refresh;
+    - no block: nothing is written;
+    - `agentsList: false`: no refresh;
+    - a published tool writes nothing into the project;
+    - `refreshPlan`: stale, current, broken and no block (four tests).
+  - **The setting:**
+    - `agentsList: "no"` is the bad-key error.
+  - **`art init`:**
+    - `art agents` then `art init`: the pointer is added;
+    - a hand-written AGENTS.md that names `help --json --brief` gets the pointer;
+    - a file with the pointer still gets nothing (existing tests unchanged).
   - **`art doctor`:**
     - each row of the table;
     - two files in different states;
@@ -283,6 +350,7 @@ The README token claims change on that result, in a separate change. The measure
 - **The block, not a separate file:** agents read AGENTS.md first. A separate file is one more read.
 - **A command of its own, not `art init`** (owner, 2026-12-24: "init is init, the name implies there are no commands"). `art init` keeps its contract, stays synchronous and loads no commands.
 - **Named `agents`** (owner, 2026-12-24): it says the file it writes and who it is for. It reserves the word, so `doctor`'s words check warns about a project command with that name.
-- **`art new` refreshes on its own,** so an agent that adds commands keeps the list right without being told. It never creates the block: only `art agents` does.
+- **Automatic, not a command to remember** (owner, 2026-12-24). `art new` places the list after `init`'s pointer, and every run refreshes a stale one, silently, only where a block exists, never under `--dry-run`, and never from a published tool. `agentsList: false` turns that off. `art agents` stays for a project that was not set up with `init`, and to force a refresh.
+- **`art init` finds its own pointer by both of its phrases** (owner, 2026-12-24). Any mention of `help --json --brief` used to count, so `art agents` then `art init` left no pointer.
 - **The block explains itself:** its first line tells the agent to call directly, whatever the pointer around it says.
 - **The lead line says not to run `help --json --brief` first** (benchmark, 2026-12-24). Below a pointer that says "Start with `help --json --brief`", Haiku 5.5 still ran discovery in 10 of 50 runs and spent 7% more tokens than with a hand-made list. With this line it ran discovery in none and spent 0.93 M tokens against 0.96 M for scripts with a hand-written list.
