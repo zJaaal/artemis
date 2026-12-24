@@ -84,7 +84,7 @@ export const createLineReader: CreateLineReaderFn = (maxChars, onLine) => {
 
 /**
  * Keeps the first `maxLines` lines that match a pattern, each cut at `maxChars` after matching. It
- * is fed whole lines (see `createOutputKeeper`), so a line far above the last 40 is found, and a long
+ * is fed whole lines (see `createOutputKeeper`), so a line far above the tail is found, and a long
  * one is matched before it is cut. The pattern is not stateful (no `g` or `y` flag), so `test` gives
  * the same answer for the same line.
  */

@@ -55,6 +55,16 @@ describe('a typed call of a topic with a default', () => {
         });
     });
 
+    test.each([
+        { name: 'the name of a command', word: 'reset' },
+        { name: 'the help flag', word: '--help' }
+    ])('$name after -- is an argument of the default', async ({ word }) => {
+        expect(envelope(await call('db', '--json', '--', word))).toMatchObject({
+            command: 'db status',
+            result: { args: { first: word } }
+        });
+    });
+
     test('an argument the default does not take is a usage error', async () => {
         const result = await call('db', 'one', 'two', 'three', '--json');
 
@@ -108,6 +118,15 @@ describe('the typo guard', () => {
             error: 'Unknown command "db rset".',
             hint: 'Did you mean "db reset"?'
         });
+    });
+
+    test('an exact command after a global flag says where flags go', async () => {
+        const result = await call('db', '--json', 'reset');
+
+        expect([result.code, envelope(result).hint]).toEqual([
+            EXIT_CODE.USAGE,
+            'Flags go after the command: art db reset <flags>'
+        ]);
     });
 
     test.each([

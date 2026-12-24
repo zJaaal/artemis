@@ -213,7 +213,7 @@ describe('reportError with an error from another copy of Artemis', () => {
 describe('run: where a bug happened', () => {
     const bugs = { commandsDir: BUGS_FIXTURE_DIR };
 
-    test('at names the first frame inside the commands folder, from a helper too', async () => {
+    test('at names the first frame inside the commands folder', async () => {
         const result = await art(['broken', '--json'], bugs);
 
         expect(envelope(result)).toHaveProperty('at', 'bugs/broken.js:12:5');

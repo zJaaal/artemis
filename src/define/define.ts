@@ -18,6 +18,7 @@ import type {
     IsTopicFn,
     Topic
 } from '../models.js';
+import { isRecord } from '../utils/is-record.js';
 import { hasTag } from '../utils/tag.js';
 
 function fail(message: string): never {
@@ -120,9 +121,7 @@ function validateFlag(name: string, flag: FlagDefinition): void {
 
 /** `result` is kept as written, so only its shape is checked: a plain object. */
 function validateResult(value: unknown): void {
-    const isObject = typeof value === 'object' && value !== null && !Array.isArray(value);
-
-    if (value !== undefined && !isObject) {
+    if (value !== undefined && !isRecord(value)) {
         fail('result must be a JSON Schema object');
     }
 }

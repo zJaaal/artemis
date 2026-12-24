@@ -13,7 +13,7 @@
 - Under `--json` the output of a child of `ctx.exec` is no longer echoed to stderr. `--log` still keeps all of it.
 - `tail` is at most 20 lines of 200 characters (it was 40 of 500), and each line of `errorLines` is cut at 200.
 - The text help of a command, a built-in word or a topic names the global flags in one line; `art help` still explains them.
-- A `_topic.js` that fails to load, or does not export `defineTopic(...)`, is now a warning.
+- A `_topic.js` that fails to load, or does not export `defineTopic(...)`, was dropped silently and is now a warning, so `art doctor` fails its commands check (exit `1`) until the file is fixed.
 
 **New things you can use:** `aliases` and `default` in `_topic.js`, `result` in `defineCommand`, and `at` in the envelope of a bug, which says where in your commands it happened.
 

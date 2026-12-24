@@ -594,9 +594,13 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
     const target = resolveCall(session.registry, { leading, rest });
 
     if (target.kind === 'typo') {
-        throw new UsageError(`Unknown command "${target.name}".`, {
-            hint: `Did you mean "${target.suggestion}"?`
-        });
+        // An exact command that is still a typo was typed after a flag: the order is what is wrong
+        const hint =
+            target.suggestion === target.name
+                ? `Flags go after the command: ${session.bin} ${target.suggestion} <flags>`
+                : `Did you mean "${target.suggestion}"?`;
+
+        throw new UsageError(`Unknown command "${target.name}".`, { hint });
     }
 
     if (target.kind === 'unknown') {

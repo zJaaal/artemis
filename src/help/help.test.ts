@@ -594,7 +594,7 @@ describe('help: result schemas', () => {
         { name: 'help --search --json', argv: ['help', '--search', 'status', '--json'] },
         { name: 'text help of the command', argv: ['help', 'db', 'status'] }
     ])('$name leaves the schema out', async ({ argv }) => {
-        expect((await art(argv, results)).out).not.toContain('instance":');
+        expect((await art(argv, results)).out).not.toContain('properties');
     });
 
     test('a command without result has no result key in its entry', async () => {

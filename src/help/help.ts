@@ -344,6 +344,7 @@ const describeWord = (word: DescribedWord): ManifestCommand => ({
 const describeCommand = (entry: CommandEntry): ManifestCommand =>
     describeWord({ ...entry.definition, id: entry.id, usage: usage(entry) });
 
+/** The manifest entry of one command in full: the only one that carries its `result` schema. */
 export const commandManifest: CommandManifestFn = (entry) => ({
     ...describeCommand(entry),
     ...(entry.definition.result === undefined ? {} : { result: entry.definition.result })

@@ -11,7 +11,8 @@ import {
     MISSING_FIXTURE_DIR,
     TOPIC_BROKEN_FIXTURE_DIR,
     TOPIC_CLASH_FIXTURE_DIR,
-    TOPIC_DEFAULTS_FIXTURE_DIR
+    TOPIC_DEFAULTS_FIXTURE_DIR,
+    TOPIC_OLD_FIXTURE_DIR
 } from '../test/constants.js';
 
 describe('discover', () => {
@@ -172,6 +173,15 @@ describe('discover: topic aliases and defaults', () => {
         const registry = await discover(TOPIC_BROKEN_FIXTURE_DIR);
 
         expect(registry.warnings).toContain(warning);
+    });
+
+    test('a topic of an older copy of Artemis loads with no warning', async () => {
+        const registry = await discover(TOPIC_OLD_FIXTURE_DIR);
+
+        expect([registry.topics.get('legacy'), registry.warnings]).toEqual([
+            { id: 'legacy', description: 'From an older copy' },
+            []
+        ]);
     });
 
     test('a topic with a broken file still exists, with nothing from it', async () => {
