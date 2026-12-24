@@ -1,8 +1,8 @@
 # SPEC 07 — The audit trail says who ran a command and what it invoked
 
-> **Status:** Draft
+> **Status:** Approved
 > **Depends on:** SPEC 06 (released as `1.4.0`, merged in `c1d49fa`), the refactor in `add34f3`
-> **Date:** 2026-12-24
+> **Date:** 2026-12-24 (revised the same day after four review rounds by the implementer and two by the rules reviewer)
 > **Source:** issue #21 (ten days of the trail in the owner's dotCMS tool: 96 runs, by a person, by Warp panes and by agents); the owner's go of 2026-12-24, with "guess the actor from known markers, and mark the guess"
 > **Release:** `1.5.0`
 
@@ -72,7 +72,7 @@ The trail answers "what ran, when, with which arguments, confirmed or not". It c
 
 ## 3. `art history`: order and shape
 
-- **One pure selection,** `historyRows(entries, selection): HistoryRow[]` in `src/cli/history.ts` (`HistoryRow = { entry, depth, invoked }` in models.ts). `src/cli/read-history.ts` gets one internal function (not exported from `src/index.ts`) that reads the file and returns `{ rows, skipped }` from `historyRows`. The text prints its rows; `readHistory` and `--json` return entries, and `HistoryRead` keeps its shape. The flat list of entries is the file's lines sorted once (newest first, ties in reverse file order), keeping only the entries `historyRows` chose, never a re-sort of the rows. It replaces `selectHistory`; `historyLine(entry)` keeps its signature, and the row renderer adds the indent and the count. `HistoryWords` gains `by?: string` and `all?: true`, each present only when passed.
+- **One pure selection,** `historyRows(entries, selection): HistoryRow[]` in `src/cli/history.ts` (`HistoryRow = { entry, depth, invoked }` in models.ts). `src/cli/read-history.ts` gets one internal function (not exported from `src/index.ts`) that reads the file and returns `{ rows, entries, skipped }`: `rows` from `historyRows`, and `entries` the flat list described next. The text prints the rows; `readHistory` (`{ entries, skipped }`) and `--json` return the entries, and `HistoryRead` keeps its shape. The flat list of entries is the file's lines sorted once (newest first, ties in reverse file order), keeping only the entries `historyRows` chose, never a re-sort of the rows. It replaces `selectHistory`; `historyLine(entry)` keeps its signature, and the row renderer adds the indent and the count. `HistoryWords` gains `by?: string` and `all?: true`, each present only when passed.
 - **Order:** newest first by `time`, compared as strings (ISO UTC, and tests may use any string). Top-level lines with the same `time` keep reverse file order. Lines under one caller go oldest first, and ties keep file order.
 - **Top-level** means a line with no `parent`, or an orphan: a line whose `parent` matches no `id` in the file (the caller was killed, is still running, or rotated away). Orphans show in the default view, flat, and count toward `--limit` like any top-level line.
 - **Default:** top-level lines only.
