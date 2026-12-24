@@ -147,3 +147,6 @@ export type GeneratedTree = {
     nestedPerTopic: number;
     topLevel: number;
 };
+
+/** What a grandchild of a test wrote: whether it started, and what became of its late write. */
+export type Markers = { started: boolean; result: string | undefined };

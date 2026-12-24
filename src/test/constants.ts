@@ -65,5 +65,3 @@ export const NO_PROCESS_GROUPS = IS_WINDOWS; // there are no process groups to b
 export const NO_SYMLINK_LOOPS = IS_WINDOWS; // symlinks need a privilege a CI user may not have
 export const NO_OTHER_USERS_PROCESS = IS_WINDOWS; // there is no process 1 that belongs to someone else to probe
 export const REFUSES_RENAME_OVER_OPEN_FILE = IS_WINDOWS; // a rename over a file another handle has open fails there (see writeAtomic's retries)
-/** https://github.com/zJaaal/artemis/issues/20: the grandchild writes nothing at all on Windows, and nobody knows why yet. */
-export const UNDIAGNOSED_GRANDCHILD_PIPE = IS_WINDOWS;
