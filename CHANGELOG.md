@@ -4,6 +4,25 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+## 1.4.0 (2026-12-24)
+
+### Breaking
+
+- `result` in `defineCommand` is a JSON Schema object: a field of that name with any other value is now a `TypeError` ([upgrading](docs/upgrading.md#upgrading-to-14)).
+
+### Added
+
+- A topic takes `aliases` and a `default` command in `_topic.js`; a word close to a command of the topic is suggested instead of running the default.
+- `result` in `defineCommand`: `run` is typed against it, and `help <command> --json` shows it.
+- The failure envelope of a bug has `at`, the line in the commands folder where it happened.
+
+### Changed
+
+- A `_topic.js` that fails to load, or does not export `defineTopic(...)`, is a warning.
+- Under `--json` the output of a child is no longer echoed to stderr.
+- `tail` is at most 20 lines of 200 characters, and the lines of `errorLines` are cut at 200.
+- The text help of a command, built-in or topic states the global flags in one line.
+
 ## 1.3.0 (2026-11-14)
 
 ### Breaking

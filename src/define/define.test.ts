@@ -248,3 +248,71 @@ describe('defineCommand: the destructive and dryRun markers', () => {
         );
     });
 });
+
+describe('defineTopic: aliases and default', () => {
+    test('a topic without aliases has an empty list', () => {
+        expect(defineTopic().aliases).toEqual([]);
+    });
+
+    test('a topic without a default has no default key', () => {
+        expect(Object.keys(defineTopic())).not.toContain('default');
+    });
+
+    test('keeps the aliases and the default it is given', () => {
+        expect(defineTopic({ aliases: ['exp'], default: 'list' })).toMatchObject({
+            aliases: ['exp'],
+            default: 'list'
+        });
+    });
+
+    test('aliases that are not an array are a TypeError', () => {
+        expect(() => defineTopic({ aliases: 'exp' as unknown as string[] })).toThrow(
+            new TypeError('defineTopic: aliases must be an array of words')
+        );
+    });
+
+    test.each([
+        { name: 'an empty word', alias: '' },
+        { name: 'two words', alias: 'a b' },
+        { name: 'a colon', alias: 'a:b' },
+        { name: 'a leading dash', alias: '-a' },
+        { name: 'a leading underscore', alias: '_a' },
+        { name: 'a leading dot', alias: '.a' },
+        { name: 'a number', alias: 1 }
+    ])('an alias with $name is a TypeError naming it', ({ alias }) => {
+        expect(() => defineTopic({ aliases: [alias as string] })).toThrow(
+            new TypeError(
+                `defineTopic: alias "${String(alias)}" must be one word with no ":" that does not start with "-", "_" or "."`
+            )
+        );
+    });
+
+    test.each([
+        { name: 'two words', word: 'a b' },
+        { name: 'a leading underscore', word: '_a' },
+        { name: 'a number', word: 1 }
+    ])('a default with $name is a TypeError', ({ word }) => {
+        expect(() => defineTopic({ default: word as string })).toThrow(
+            new TypeError('defineTopic: default must be one word')
+        );
+    });
+});
+
+describe('defineCommand: result', () => {
+    test('keeps the schema as written', () => {
+        const schema = { type: 'object', 'x-note': 'kept' };
+
+        expect(defineCommand({ description: 'x', run, result: schema }).result).toBe(schema);
+    });
+
+    test.each([
+        { name: 'null', value: null },
+        { name: 'an array', value: [] },
+        { name: 'a string', value: 'object' },
+        { name: 'a function', value: () => ({}) }
+    ])('$name is a TypeError', ({ value }) => {
+        expect(() => defineLoosely({ description: 'x', run, result: value })).toThrow(
+            new TypeError('defineCommand: result must be a JSON Schema object')
+        );
+    });
+});

@@ -24,11 +24,12 @@ Global flags may be typed before or after the command name: `art --json math add
 | Ask                                  | You get                                                                                                    |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | `art` or `art help`                  | the topics and top-level commands                                                                          |
-| `art <topic>` or `art <topic> help`  | every command inside the topic                                                                             |
+| `art <topic>` or `art <topic> help`  | every command inside the topic (`art <topic>` runs its default command instead, when it has one)           |
+| `art <topic> --help`                 | every command inside the topic                                                                             |
 | `art <command> --help`               | the command's arguments, flags, defaults, choices, aliases and examples                                    |
 | `art help --json`                    | the manifest of every command, as data                                                                     |
 | `art help <topic> --json`            | the manifest narrowed to one topic: same shape, only its commands                                          |
-| `art help <command> --json`          | the manifest entry of one command                                                                          |
+| `art help <command> --json`          | the manifest entry of one command, with its `result` schema                                                |
 | `art help --json --brief`            | ids, one-line descriptions and `usage` (and `destructive`, `dryRun` when true), and how to get one in full |
 | `art help <topic> --json --brief`    | the same, narrowed to one topic                                                                            |
 | `art help --search "<words>" --json` | the best five commands for what you want to do (`art help <topic> --search` stays in a topic)              |
@@ -51,7 +52,7 @@ With `--json`, every call prints **exactly one object** on stdout and nothing el
 
 `hint` is left out when there is none, and `command` is `null` when no command was resolved (for example an unknown command). Warnings go to stderr, so stdout stays parseable.
 
-More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log`, `tail`, `checks`) and only when they apply:
+More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log`, `tail`, `errorLines`, `checks`, `at`) and only when they apply:
 
 ```jsonc
 // success: ctx.next collected a line, and --log was given
@@ -67,7 +68,7 @@ More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log
   "hint": "Full log: /abs/build.log", "log": "/abs/build.log", "tail": ["[ERROR] Failed to execute goal ..."] }
 ```
 
-`dryRun` and `plan` are on every success under `--dry-run` (`plan` is `[]` when nothing was planned), `next` when `ctx.next` collected a line (under `--dry-run` too, never on failure), `log` whenever the `--log` file was opened, `tail` only on a failure that came from `ctx.exec` with output, and `errorLines` (right after `tail`) when that call had an `errorPattern` and some lines matched. A failing `art doctor` adds `checks`.
+`dryRun` and `plan` are on every success under `--dry-run` (`plan` is `[]` when nothing was planned), `next` when `ctx.next` collected a line (under `--dry-run` too, never on failure), `log` whenever the `--log` file was opened, `tail` only on a failure that came from `ctx.exec` with output, and `errorLines` (right after `tail`) when that call had an `errorPattern` and some lines matched. A failing `art doctor` adds `checks`, and `at` is only on a bug (a plain error) with a frame in the commands folder: `commands/db/reset.js:12:5`. Under `--json` the output of a child is not printed: it is in `tail` and in the `--log` file.
 
 A usage error on a command (an unknown flag, a missing or extra argument, a value outside the choices) has a `hint` that says what is valid: the command's `usage` and the global flags, `"db prune [target] [--older-than <value>] [--all]. Global: --help --json --yes --dry-run --quiet --log <file>"`. An error that has a hint of its own keeps it. An unknown command suggests the closest ids.
 
@@ -110,7 +111,7 @@ The manifest from `help --json` has this shape:
 }
 ```
 
-A key whose value is its default is left out of an entry: `aliases` and `examples` when empty, `destructive` and `dryRun` when `false`; on an arg `required` when `false`, and `default` and `choices` when it has none; on a flag `short`, `default` and `choices` when it has none, and `multiple` when `false`. `id`, `description`, `usage`, `args` and `flags` are always there. `usage` is the id, then the args (`<name>` required, `[name]` optional, `<a|b>` or `[a|b]` for choices), then the flags (`[--all]`, `[--older-than <value>]`, `[--mode <a|b>]`, `...` after a repeatable one), with no bin and no global flags. The brief manifest of `help --json --brief` leaves out everything but what an agent needs before it calls:
+A key whose value is its default is left out of an entry: `aliases` and `examples` when empty, `destructive` and `dryRun` when `false`; on an arg `required` when `false`, and `default` and `choices` when it has none; on a flag `short`, `default` and `choices` when it has none, and `multiple` when `false`. `id`, `description`, `usage`, `args` and `flags` are always there. A topic entry has `aliases` and `default` only when set, and `result` is only in the entry of one command, when set (see [commands](commands.md)). `usage` is the id, then the args (`<name>` required, `[name]` optional, `<a|b>` or `[a|b]` for choices), then the flags (`[--all]`, `[--older-than <value>]`, `[--mode <a|b>]`, `...` after a repeatable one), with no bin and no global flags. The brief manifest of `help --json --brief` leaves out everything but what an agent needs before it calls:
 
 ```jsonc
 {
@@ -221,11 +222,11 @@ async run({ ctx }) {
 }
 ```
 
-`command` is the id (also when an alias was typed), `argv` is what followed it without the global flags, `ran` is `false` for a usage error and for a refused or declined confirmation, `plan` is there on a dry run and `error` on a failure. `--help`, `help`, topics, built-in words and unknown commands are not recorded, and neither is a command run through `ctx.invoke` (it is part of its caller's line). A failed write warns once on stderr (`--quiet` hides it) and never changes the exit code or the envelope. Past 1 MB the file is renamed to `audit.1.jsonl` (replacing an older one) and a new one starts. `"artemis": { "audit": false }` turns it off, and a tool published with `cli({ root })` does not write one. `art init` adds `/<stateDir>/audit*.jsonl` to `.gitignore`.
+`command` is the id (also when an alias was typed), `argv` is what followed it without the global flags, `ran` is `false` for a usage error and for a refused or declined confirmation, `plan` is there on a dry run and `error` on a failure. `--help`, `help`, topics, built-in words and unknown commands are not recorded (a call that reaches a topic's default is recorded as that command), and neither is a command run through `ctx.invoke` (it is part of its caller's line). A failed write warns once on stderr (`--quiet` hides it) and never changes the exit code or the envelope. Past 1 MB the file is renamed to `audit.1.jsonl` (replacing an older one) and a new one starts. `"artemis": { "audit": false }` turns it off, and a tool published with `cli({ root })` does not write one. `art init` adds `/<stateDir>/audit*.jsonl` to `.gitignore`.
 
 ```console
 $ art history                     # the 20 newest runs: time, command, dry run or exit code, arguments
-$ art history db reset --limit 5  # the runs of one command (its id or an alias), at most 5
+$ art history db reset --limit 5  # the runs of one command (its id or an alias, a topic alias first too), at most 5
 $ art history --json              # { entries, skipped }: the lines as written, and how many could not be read
 ```
 

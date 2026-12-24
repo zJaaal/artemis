@@ -4,13 +4,21 @@ import { COMMAND_EXTENSION, ID_SEPARATOR, PRIVATE_PREFIXES, TOPIC_FILE } from '.
 import { isCommand, isTopic } from '../define/define.js';
 import { listDirectory, pathExists } from '../edges/files.js';
 import { importDefault } from '../edges/modules.js';
-import type { DirectoryEntry, DiscoverFn, Registry, WalkContext } from '../models.js';
+import type {
+    DirectoryEntry,
+    DiscoverFn,
+    Registry,
+    Topic,
+    TopicEntry,
+    WalkContext
+} from '../models.js';
 import { messageOf } from '../utils/error-message.js';
 
 const createRegistry = (): Registry => ({
     commands: new Map(),
     topics: new Map(),
     aliases: new Map(),
+    topicAliases: new Map(),
     warnings: []
 });
 
@@ -47,19 +55,43 @@ async function loadCommand({ registry, root }: WalkContext, file: string, id: st
     }
 }
 
-// A topic file that fails to load only costs the topic its description; the commands still work.
-const ignoreBrokenTopicFile = (): undefined => undefined;
+/** Loads a topic file. A broken one only costs the topic what it says; the commands still work. */
+async function loadTopic(
+    { registry, root }: WalkContext,
+    file: string
+): Promise<Topic | undefined> {
+    const relative = path.relative(root, file);
 
-async function registerTopic({ registry }: WalkContext, dir: string, parts: string[]) {
+    try {
+        const definition = await importDefault(file);
+
+        if (!isTopic(definition)) {
+            registry.warnings.push(
+                `${relative} is not a topic (default export must come from defineTopic); skipped`
+            );
+
+            return undefined;
+        }
+
+        return definition;
+    } catch (error) {
+        registry.warnings.push(`${relative} failed to load and was skipped: ${messageOf(error)}`);
+
+        return undefined;
+    }
+}
+
+async function registerTopic(context: WalkContext, dir: string, parts: string[]) {
     const topicFile = path.join(dir, TOPIC_FILE);
-
-    const topic = pathExists(topicFile)
-        ? await importDefault(topicFile).catch(ignoreBrokenTopicFile)
-        : undefined;
-
+    const topic = pathExists(topicFile) ? await loadTopic(context, topicFile) : undefined;
     const id = parts.join(ID_SEPARATOR);
 
-    registry.topics.set(id, { id, description: isTopic(topic) ? topic.description : '' });
+    context.registry.topics.set(id, { id, description: topic?.description ?? '' });
+
+    if (topic) {
+        // A project's own older copy of Artemis returns a topic without `aliases`
+        context.topicClaims.set(id, { aliases: topic.aliases ?? [], default: topic.default });
+    }
 }
 
 /** Discovers one folder entry and returns how many commands it contributed. */
@@ -103,6 +135,11 @@ async function walk(context: WalkContext, dir: string, parts: string[]): Promise
     return found;
 }
 
+const isTaken = (registry: Registry, alias: string): boolean =>
+    [registry.commands, registry.topics, registry.aliases, registry.topicAliases].some((names) =>
+        names.has(alias)
+    );
+
 /** Aliases are claimed after every command is known, so a command name always beats an alias. */
 function registerAliases(registry: Registry): void {
     const claims = [...registry.commands.values()].flatMap(({ id, definition }) =>
@@ -110,15 +147,64 @@ function registerAliases(registry: Registry): void {
     );
 
     claims.forEach(({ alias, id }) => {
-        const isTaken =
-            registry.commands.has(alias) ||
-            registry.topics.has(alias) ||
-            registry.aliases.has(alias);
-
-        if (isTaken) {
+        if (isTaken(registry, alias)) {
             registry.warnings.push(`alias "${alias}" of "${id}" is already taken; ignored`);
         } else {
             registry.aliases.set(alias, id);
+        }
+    });
+}
+
+/** Claimed after the command aliases, topic by topic in the order given. */
+function registerTopicAliases(
+    { registry, topicClaims }: WalkContext,
+    entries: readonly TopicEntry[]
+): void {
+    const claims = entries.flatMap((entry) =>
+        (topicClaims.get(entry.id)?.aliases ?? []).map((alias) => ({ alias, entry }))
+    );
+
+    claims.forEach(({ alias, entry }) => {
+        if (isTaken(registry, alias)) {
+            registry.warnings.push(
+                `alias "${alias}" of topic "${entry.id}" is already taken; ignored`
+            );
+
+            return;
+        }
+
+        registry.topicAliases.set(alias, entry.id);
+        entry.aliases = [...(entry.aliases ?? []), alias];
+    });
+}
+
+/** The default is kept only when it names a command directly in the topic. */
+function registerDefault(registry: Registry, entry: TopicEntry, word: string): void {
+    const id = `${entry.id}${ID_SEPARATOR}${word}`;
+
+    if (registry.commands.has(id)) {
+        entry.default = id;
+    } else {
+        registry.warnings.push(
+            `default "${word}" of topic "${entry.id}" is not a command in it; ignored`
+        );
+    }
+}
+
+/** What the topic files ask for, checked once every command and command alias is known. */
+function registerTopicClaims(context: WalkContext): void {
+    const { registry, topicClaims } = context;
+
+    // A sorted copy: the walk registers topics after their folders, and the map keeps that order
+    const entries = [...registry.topics.values()].sort((a, b) => a.id.localeCompare(b.id));
+
+    registerTopicAliases(context, entries);
+
+    entries.forEach((entry) => {
+        const word = topicClaims.get(entry.id)?.default;
+
+        if (word !== undefined) {
+            registerDefault(registry, entry, word);
         }
     });
 }
@@ -137,8 +223,11 @@ export const discover: DiscoverFn = async (commandsDir) => {
         return registry;
     }
 
-    await walk({ registry, root: commandsDir }, commandsDir, []);
+    const context: WalkContext = { registry, root: commandsDir, topicClaims: new Map() };
+
+    await walk(context, commandsDir, []);
     registerAliases(registry);
+    registerTopicClaims(context);
 
     return registry;
 };

@@ -82,10 +82,24 @@ describe('ctx.exec: what it returns', () => {
         expect(result(run.out).output).toBe('hi\n');
     });
 
-    test('--json shows the child on stderr, so stdout stays one object', async () => {
+    test('--json shows nothing of the child on stderr', async () => {
         const run = await art(['exec', HELLO_SCRIPT, '--json']);
 
-        expect(run.err).toBe('hi\n');
+        expect(run.err).toBe('');
+    });
+
+    test('--json still fills the tail of a failed child', async () => {
+        const run = await art(['exec', "console.log('boom'); process.exitCode = 1", '--json']);
+
+        expect(envelope(run).tail).toEqual(['boom']);
+    });
+
+    test('--json with --log still writes the output of the child', async () => {
+        const log = path.join(folders.make('artemis-exec-'), 'run.log');
+
+        await art(['exec', HELLO_SCRIPT, '--json', `--log=${log}`]);
+
+        expect(fs.readFileSync(log, 'utf8')).toContain('hi');
     });
 
     test('--json keeps stdout to exactly one object', async () => {

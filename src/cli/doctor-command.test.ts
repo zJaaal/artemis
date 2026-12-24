@@ -126,6 +126,24 @@ describe('art doctor: a command that hides a built-in word through an alias or a
         );
     });
 
+    test('a topic alias called like a word is reported, naming the topic', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(path.join(root, 'commands', 'checks'));
+        fs.writeFileSync(path.join(root, 'commands', 'checks', 'x.js'), command('[]'));
+
+        fs.writeFileSync(
+            path.join(root, 'commands', 'checks', '_topic.js'),
+            "import { defineTopic } from '@zjaaal/artemis';\nexport default defineTopic({ aliases: ['doctor'] });\n"
+        );
+
+        const { out } = await art(['doctor', '--json'], root);
+
+        expect(checksOf(out).find((check) => check.id === 'words')?.message).toContain(
+            '"doctor" (an alias of topic "checks")'
+        );
+    });
+
     test('a topic folder called like a word is reported with a fix that names the folder', async () => {
         const root = newProject();
 

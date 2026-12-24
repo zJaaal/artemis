@@ -294,3 +294,22 @@ describe('doctorFailure', () => {
         expect(doctorFailure([ok, warn, fail('fix a')])?.checks).toHaveLength(3);
     });
 });
+
+describe('runDoctor: a word hidden by a topic alias', () => {
+    const facts = () => ({
+        ...healthy(),
+        hiddenWords: [{ word: 'doctor', by: 'topic-alias' as const, target: 'checks' }]
+    });
+
+    test('names the alias and its topic', () => {
+        expect(runDoctor(facts()).find((check) => check.id === 'words')?.message).toContain(
+            '"doctor" (an alias of topic "checks")'
+        );
+    });
+
+    test('says to remove it from the aliases of the topic', () => {
+        expect(runDoctor(facts()).find((check) => check.id === 'words')?.fix).toBe(
+            'Remove "doctor" from the aliases of topic "checks"; art doctor runs the built-in.'
+        );
+    });
+});

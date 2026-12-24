@@ -31,13 +31,9 @@ import type {
  * bars. `--log` is not a mode of its own: it is a copy of every piped row.
  */
 export const pickExecMode: PickExecModeFn = ({ capture, quiet, json, log, errorPattern }) => {
-    if (capture || quiet) {
+    // Under --json nothing is shown: stdout stays one object, and stderr costs its reader tokens too
+    if (capture || quiet || json) {
         return EXEC_PIPED_HIDDEN;
-    }
-
-    if (json) {
-        // stdout must stay exactly one object, so the child's stdout goes to stderr too
-        return { pipe: true, echo: 'stderr', keep: true };
     }
 
     // A child shown to the terminal is not read at all: `errorPattern` needs its lines, so it is piped
@@ -88,7 +84,7 @@ export const createLineReader: CreateLineReaderFn = (maxChars, onLine) => {
 
 /**
  * Keeps the first `maxLines` lines that match a pattern, each cut at `maxChars` after matching. It
- * is fed whole lines (see `createOutputKeeper`), so a line far above the last 40 is found, and a long
+ * is fed whole lines (see `createOutputKeeper`), so a line far above the tail is found, and a long
  * one is matched before it is cut. The pattern is not stateful (no `g` or `y` flag), so `test` gives
  * the same answer for the same line.
  */

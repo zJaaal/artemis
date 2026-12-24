@@ -43,12 +43,10 @@ const plannedLine = (command: string, args: readonly string[], cwd: string | und
     return cwd === undefined ? line : `${line} (in ${cwd})`;
 };
 
-/** Shows a chunk where the mode says: nowhere, on the stream it came from, or all on stderr. */
+/** Shows a chunk where the mode says: nowhere, or on the stream it came from. */
 function echo(run: ExecRun, mode: ExecMode, chunk: string, stream: ChildStream): void {
     if (mode.echo === 'split') {
         run.io[stream].write(chunk);
-    } else if (mode.echo === 'stderr') {
-        run.io.stderr.write(chunk);
     }
 }
 

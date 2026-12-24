@@ -2,6 +2,21 @@
 
 # Upgrading
 
+## Upgrading to 1.4
+
+`1.4.0` gives the field `result` a meaning (a minor release, not a major one: Artemis has no outside users yet):
+
+- **`result` in `defineCommand` is a JSON Schema object.** A command that used a field of that name for something else, with a value that is not an object, now throws a `TypeError` when it loads: rename the field.
+
+**What prints differently:**
+
+- Under `--json` the output of a child of `ctx.exec` is no longer echoed to stderr. `--log` still keeps all of it.
+- `tail` is at most 20 lines of 200 characters (it was 40 of 500), and each line of `errorLines` is cut at 200.
+- The text help of a command, a built-in word or a topic names the global flags in one line; `art help` still explains them.
+- A `_topic.js` that fails to load, or does not export `defineTopic(...)`, was dropped silently and is now a warning, so `art doctor` fails its commands check (exit `1`) until the file is fixed.
+
+**New things you can use:** `aliases` and `default` in `_topic.js`, `result` in `defineCommand`, and `at` in the envelope of a bug, which says where in your commands it happened.
+
 ## Upgrading to 1.3
 
 `1.3.0` reserves one more word (a minor release, not a major one: Artemis has no outside users yet):

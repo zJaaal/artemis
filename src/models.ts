@@ -78,6 +78,72 @@ export type InferFlags<TFlags extends FlagDefinitions> = {
 };
 
 // ---------------------------------------------------------------------------------------------
+// Result schemas: the type of `result` in a definition, read from its JSON Schema (types only)
+// ---------------------------------------------------------------------------------------------
+
+/** A JSON Schema, kept as written: a plain object Artemis never reads at runtime. */
+export type JsonSchema = Readonly<Record<string, unknown>>;
+
+type Flatten<T> = { [K in keyof T]: T[K] };
+
+/** The names in `required`; none when the list is not written as constants. */
+type RequiredKeys<TSchema> = TSchema extends {
+    readonly required: readonly (infer TKey extends string)[];
+}
+    ? string extends TKey
+        ? never
+        : TKey
+    : never;
+
+type ObjectResult<TSchema> = TSchema extends { readonly properties: infer TProperties }
+    ? Flatten<
+          {
+              [K in RequiredKeys<TSchema>]: K extends keyof TProperties
+                  ? InferResult<TProperties[K]>
+                  : unknown;
+          } & {
+              [K in Exclude<keyof TProperties, RequiredKeys<TSchema>>]?:
+                  InferResult<TProperties[K]> | undefined;
+          }
+      >
+    : Record<string, unknown>;
+
+type ArrayResult<TSchema> = TSchema extends { readonly items: infer TItems }
+    ? InferResult<TItems>[]
+    : unknown[];
+
+/** One `type` name, with the sibling keywords of the schema it stands in. */
+type TypeResult<TName, TSchema> = TName extends 'string'
+    ? string
+    : TName extends 'number' | 'integer'
+      ? number
+      : TName extends 'boolean'
+        ? boolean
+        : TName extends 'null'
+          ? null
+          : TName extends 'array'
+            ? ArrayResult<TSchema>
+            : TName extends 'object'
+              ? ObjectResult<TSchema>
+              : unknown;
+
+/**
+ * The type a JSON Schema describes, for the subset `const`, `enum`, `anyOf` and `type` (with
+ * `properties`, `required` and `items`), read in that order. Anything else is `unknown`.
+ */
+export type InferResult<TSchema> = TSchema extends { readonly const: infer TValue }
+    ? TValue
+    : TSchema extends { readonly enum: readonly (infer TValue)[] }
+      ? TValue
+      : TSchema extends { readonly anyOf: readonly (infer TOption)[] }
+        ? InferResult<TOption>
+        : TSchema extends { readonly type: readonly (infer TName)[] }
+          ? TypeResult<TName, TSchema>
+          : TSchema extends { readonly type: infer TName }
+            ? TypeResult<TName, TSchema>
+            : unknown;
+
+// ---------------------------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------------------------
 
@@ -223,9 +289,25 @@ export type RunInput<TArgs extends ArgDefinitions, TFlags extends FlagDefinition
     ctx: CommandContext;
 };
 
-export type RunFn<TArgs extends ArgDefinitions, TFlags extends FlagDefinitions> = (
-    input: RunInput<TArgs, TFlags>
-) => unknown;
+/** The value itself, or one with its arrays read-only: what a returned constant may be. */
+type ReadonlyValue<T> = T extends object ? { readonly [K in keyof T]: ReadonlyValue<T[K]> } : T;
+
+/**
+ * What `run` may return: what `result` describes or a promise of it, and anything without one.
+ * `defineCommand` constrains the return type of `run` with it, which keeps a returned literal as
+ * it is written.
+ */
+export type RunResult<TResult extends JsonSchema | undefined> = [TResult] extends [JsonSchema]
+    ? JsonSchema extends TResult
+        ? unknown
+        : ReadonlyValue<InferResult<TResult>> | Promise<ReadonlyValue<InferResult<TResult>>>
+    : unknown;
+
+export type RunFn<
+    TArgs extends ArgDefinitions,
+    TFlags extends FlagDefinitions,
+    TReturn = unknown
+> = (input: RunInput<TArgs, TFlags>) => TReturn;
 
 /**
  * `destructive` as a function of the call: it gets the parsed `args` and `flags` of `run` (typed from the
@@ -239,10 +321,14 @@ export type DestructiveFn<TArgs extends ArgDefinitions, TFlags extends FlagDefin
 // `step` convention) but means a typo in a field name is not a type error. Known fields stay typed.
 export type CommandDefinition<
     TArgs extends ArgDefinitions = ArgDefinitions,
-    TFlags extends FlagDefinitions = FlagDefinitions
+    TFlags extends FlagDefinitions = FlagDefinitions,
+    TResult extends JsonSchema | undefined = JsonSchema | undefined,
+    TReturn extends RunResult<TResult> = RunResult<TResult>
 > = {
     description: string;
-    run: RunFn<TArgs, TFlags>;
+    run: RunFn<TArgs, TFlags, TReturn>;
+    /** A JSON Schema of what `run` returns: typed and shown in the command's own help, never checked. */
+    result?: TResult;
     args?: TArgs;
     flags?: TFlags;
     aliases?: readonly string[];
@@ -260,8 +346,10 @@ export type CommandDefinition<
 /** What `defineCommand` returns: the definition with its defaults filled in. */
 export type Command<
     TArgs extends ArgDefinitions = ArgDefinitions,
-    TFlags extends FlagDefinitions = FlagDefinitions
-> = CommandDefinition<TArgs, TFlags> & {
+    TFlags extends FlagDefinitions = FlagDefinitions,
+    TResult extends JsonSchema | undefined = JsonSchema | undefined,
+    TReturn extends RunResult<TResult> = RunResult<TResult>
+> = CommandDefinition<TArgs, TFlags, TResult, TReturn> & {
     args: TArgs;
     flags: TFlags;
     aliases: readonly string[];
@@ -270,18 +358,30 @@ export type Command<
     dryRun: boolean;
 };
 
-/** What `defineTopic` takes: only the description is kept. */
-export type TopicDefinition = { description?: string };
+/** What `defineTopic` takes. */
+export type TopicDefinition = {
+    description?: string;
+    /** Other words for the topic, typed as the first word of a call. */
+    aliases?: readonly string[];
+    /** The command of the folder that a call naming only the topic runs: its file name without `.js`. */
+    default?: string;
+};
 
 /** What `defineTopic` returns. */
-export type Topic = { readonly description: string };
+export type Topic = {
+    readonly description: string;
+    readonly aliases: readonly string[];
+    readonly default?: string;
+};
 
 export type DefineCommandFn = <
     const TArgs extends ArgDefinitions = [],
-    const TFlags extends FlagDefinitions = NoFlags
+    const TFlags extends FlagDefinitions = NoFlags,
+    const TResult extends JsonSchema | undefined = undefined,
+    const TReturn extends RunResult<TResult> = RunResult<TResult>
 >(
-    definition: CommandDefinition<TArgs, TFlags>
-) => Command<TArgs, TFlags>;
+    definition: CommandDefinition<TArgs, TFlags, TResult, TReturn>
+) => Command<TArgs, TFlags, TResult>;
 
 /** Whether a value carries a `Symbol.for` tag (a definition's, or an error's), which survives two copies of the package. */
 export type IsTaggedFn = (value: unknown, tag: symbol) => boolean;
@@ -427,13 +527,25 @@ export type ChoiceCheck = {
 // ---------------------------------------------------------------------------------------------
 
 export type CommandEntry = { id: string; file: string; definition: Command };
-export type TopicEntry = { id: string; description: string };
+export type TopicEntry = {
+    id: string;
+    description: string;
+    /** The aliases the topic got: absent when it has none. */
+    aliases?: string[];
+    /** The full id of the command a typed call of the topic runs: absent when it has none. */
+    default?: string;
+};
+
+/** What a topic file asks for, before discovery has checked it against the commands. */
+export type TopicClaim = { aliases: readonly string[]; default: string | undefined };
 
 export type Registry = {
     commands: Map<string, CommandEntry>;
     topics: Map<string, TopicEntry>;
     /** Alias -> command id. */
     aliases: Map<string, string>;
+    /** Topic alias -> topic id. */
+    topicAliases: Map<string, string>;
     warnings: string[];
 };
 
@@ -443,7 +555,12 @@ export type DiscoverFn = (commandsDir: string) => Promise<Registry>;
 export type DirectoryEntry = { name: string; isDirectory: boolean };
 
 /** Where discovery is: the registry being filled and the folder it started from. */
-export type WalkContext = { registry: Registry; root: string };
+export type WalkContext = {
+    registry: Registry;
+    root: string;
+    /** Topic id -> what its topic file asks for. */
+    topicClaims: Map<string, TopicClaim>;
+};
 
 export type ListDirectoryFn = (dir: string) => DirectoryEntry[];
 export type PathExistsFn = (path: string) => boolean;
@@ -499,12 +616,20 @@ export type ImportDefaultFn = (file: string) => Promise<unknown>;
 export type IsThenableFn = (value: unknown) => value is PromiseLike<unknown>;
 export type MessageOfFn = (error: unknown) => string;
 
+/** A topic named on a command line, and what was typed after it. */
+export type TopicCall = { topic: TopicEntry; rest: string[] };
+
 export type Resolution =
     | { kind: 'command'; entry: CommandEntry; rest: string[] }
     | { kind: 'topic'; topic: TopicEntry; rest: string[] }
     | { kind: 'unknown'; name: string };
 
 export type ResolveFn = (registry: Registry, argv: readonly string[]) => Resolution;
+
+/** What a typed call runs: `typo` is a word after a topic with a default that is close to `suggestion`. */
+export type CallResolution = Resolution | { kind: 'typo'; name: string; suggestion: string };
+
+export type ResolveCallFn = (registry: Registry, line: LeadingFlags) => CallResolution;
 
 /** The flags typed before the command name, and everything from the command name on. */
 export type LeadingFlags = { leading: string[]; rest: string[] };
@@ -521,6 +646,7 @@ export type SuggestFn = (
     extraNames?: readonly string[]
 ) => string | undefined;
 export type FindCommandFn = (registry: Registry, id: string) => CommandEntry | undefined;
+export type ExpandTopicAliasFn = (registry: Registry, tokens: readonly string[]) => string[];
 
 // ---------------------------------------------------------------------------------------------
 // Help and the manifest
@@ -547,6 +673,8 @@ export type TopicHelpFn = (
     topic: TopicEntry,
     style: Style
 ) => string;
+/** The manifest entry of one command in full. */
+export type CommandManifestFn = (entry: CommandEntry) => ManifestCommand;
 export type CommandHelpFn = (bin: string, entry: CommandEntry, style: Style) => string;
 export type BuiltinHelpFn = (bin: string, builtin: Builtin, style: Style) => string;
 /** One word of a binary, as help prints it: a command file's entry and a built-in both fit. */
@@ -592,6 +720,8 @@ export type ManifestCommand = {
     examples?: readonly string[];
     destructive?: true;
     dryRun?: true;
+    /** Only in the entry of one command in full. */
+    result?: JsonSchema;
 };
 
 /** Everything help shows, as data: what an agent reads to know which commands exist. */
@@ -757,8 +887,12 @@ export type InstallFacts = {
 
 export type InstallCheckFn = (facts: InstallFacts) => DoctorCheck;
 
-/** A built-in word that something of the project hides: a command file, a topic folder or an alias (of `target`). */
-export type HiddenWord = { word: string; by: 'file' | 'folder' | 'alias'; target?: string };
+/** A built-in word that something of the project hides: a command file, a topic folder or an alias (of the command or topic `target`). */
+export type HiddenWord = {
+    word: string;
+    by: 'file' | 'folder' | 'alias' | 'topic-alias';
+    target?: string;
+};
 
 /** What the doctor found out about the project, read by edges: the checks decide from it. */
 export type DoctorFacts = {
@@ -775,6 +909,7 @@ export type DoctorFacts = {
               problem?: string;
               /** Every alias with the id of its command, to see which one is called like a built-in word. */
               aliases?: readonly (readonly [alias: string, id: string])[];
+              topicAliases?: readonly (readonly [alias: string, id: string])[];
               /** Every command that loads, and whether it is destructive: what the health checks need. */
               loaded?: readonly { id: string; destructive: boolean }[];
           }
@@ -975,8 +1110,8 @@ export type SpawnChildFn = (request: SpawnRequest) => ChildHandle;
 /** How `ctx.exec` runs a child, decided from the flags of the run and the options of the call. */
 export type ExecMode = {
     pipe: boolean;
-    /** Where piped output is shown: nowhere, split like the child's own streams, or all on stderr. */
-    echo: 'none' | 'split' | 'stderr';
+    /** Where piped output is shown: nowhere, or split like the child's own streams. */
+    echo: 'none' | 'split';
     /** Whether the last lines are kept for `tail`. */
     keep: boolean;
 };
@@ -1268,7 +1403,13 @@ export type ReportContext = {
     bin?: string | undefined;
     /** The absolute path of the `--log` file, when one was opened. */
     log?: string | undefined;
+    /** The real path of the commands folder, to say where a bug happened under `--json`. */
+    commandsDir?: string | undefined;
 };
+
+/** A line of a stack that names a file. */
+export type StackFrame = { file: string; line: string; column: string };
+export type CommandFrameFn = (stack: string, commandsDir: string) => string | undefined;
 
 export type ReportErrorFn = (error: unknown, context: ReportContext) => number;
 
@@ -1512,7 +1653,7 @@ export type PrintResultFn = (
     }
 ) => void;
 
-/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail` and `checks` when there are any. */
+/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks` and `at` when there are any. */
 export type FailureEnvelopeFn = (
     command: string | null,
     error: string,
@@ -1522,6 +1663,7 @@ export type FailureEnvelopeFn = (
         tail?: readonly string[] | undefined;
         errorLines?: readonly string[] | undefined;
         checks?: readonly DoctorCheck[] | undefined;
+        at?: string | undefined;
     }
 ) => string;
 

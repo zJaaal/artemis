@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { EXIT_CODE } from '../constants.js';
+import { EXIT_CODE, GLOBAL_FLAGS_TEXT } from '../constants.js';
 import type { Manifest } from '../models.js';
 import { BUILTINS, INIT_USAGE_LINE, STATE_USAGE_LINE } from '../cli/constants.js';
 import { discover } from '../discover/discover.js';
-import { COMMANDS_FIXTURE_DIR } from '../test/constants.js';
+import {
+    COMMANDS_FIXTURE_DIR,
+    RESULTS_FIXTURE_DIR,
+    TOPIC_DEFAULTS_FIXTURE_DIR
+} from '../test/constants.js';
 import { art, envelope } from '../test/art.js';
 import { defineCommand } from '../define/define.js';
 import {
@@ -537,5 +541,81 @@ describe('usage: the one string of a command', () => {
         expect(usage(entryOf({ ...base, args, flags }))).toBe(
             'db prune [target] [--older-than <value>] [--all]'
         );
+    });
+});
+
+describe('help: topic aliases and defaults', () => {
+    const topics = { commandsDir: TOPIC_DEFAULTS_FIXTURE_DIR };
+
+    test('topic help names the aliases and the default directly under the title', async () => {
+        expect((await art(['help', 'db'], topics)).out).toContain(
+            'db  The database\nAliases  data\nDefault  db status\n\n'
+        );
+    });
+
+    test('a topic entry of the manifest carries its aliases and default', async () => {
+        const result = await art(['help', 'db', '--json'], topics);
+
+        expect((envelope(result).result as Manifest).topics).toContainEqual({
+            id: 'db',
+            description: 'The database',
+            aliases: ['data'],
+            default: 'db status'
+        });
+    });
+
+    test('no topic entry of a project that uses neither has aliases or a default', async () => {
+        const topicKeys = (await manifestOf('help')).topics.flatMap((topic) => Object.keys(topic));
+
+        expect(topicKeys.filter((key) => key === 'aliases' || key === 'default')).toEqual([]);
+    });
+});
+
+describe('help: result schemas', () => {
+    const results = { commandsDir: RESULTS_FIXTURE_DIR };
+
+    const schema = {
+        type: 'object',
+        properties: { instance: { type: 'string' }, up: { type: 'boolean' } },
+        required: ['instance', 'up']
+    };
+
+    test.each([
+        { name: 'help <command> --json', argv: ['help', 'db', 'status', '--json'] },
+        { name: '<command> --help --json', argv: ['db', 'status', '--help', '--json'] }
+    ])('$name shows the schema', async ({ argv }) => {
+        expect(envelope(await art(argv, results)).result).toHaveProperty('result', schema);
+    });
+
+    test.each([
+        { name: 'help --json', argv: ['help', '--json'] },
+        { name: 'help <topic> --json', argv: ['help', 'db', '--json'] },
+        { name: 'help --brief --json', argv: ['help', '--brief', '--json'] },
+        { name: 'help --search --json', argv: ['help', '--search', 'status', '--json'] },
+        { name: 'text help of the command', argv: ['help', 'db', 'status'] }
+    ])('$name leaves the schema out', async ({ argv }) => {
+        expect((await art(argv, results)).out).not.toContain('properties');
+    });
+
+    test('a command without result has no result key in its entry', async () => {
+        const result = await art(['help', 'db', 'stop', '--json'], results);
+
+        expect(envelope(result).result).not.toHaveProperty('result');
+    });
+});
+
+describe('help: the global flags', () => {
+    const line = `Global flags  ${GLOBAL_FLAGS_TEXT}`;
+
+    test.each([
+        { name: 'a command', argv: ['math', 'add', '--help'] },
+        { name: 'a built-in', argv: ['help', 'state'] },
+        { name: 'a topic', argv: ['help', 'math'] }
+    ])('the help of $name states them in one line', async ({ argv }) => {
+        expect((await art(argv, { builtins: BUILTINS })).out).toContain(line);
+    });
+
+    test('the root help still explains them in a table', async () => {
+        expect((await art(['help'])).out).toContain('Global flags\n  -h, --help');
     });
 });

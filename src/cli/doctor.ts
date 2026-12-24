@@ -81,13 +81,20 @@ const hiddenFix = ({ word, by, target }: HiddenWord, dir: string): string => {
             return `Rename ${dir}/${word}.js; ${built}`;
         case 'folder':
             return `Rename the folder ${dir}/${word}; ${built}`;
+        case 'topic-alias':
+            return `Remove "${word}" from the aliases of topic "${target}"; ${built}`;
         default:
             return `Remove "${word}" from the aliases of "${target}"; ${built}`;
     }
 };
 
-const hiddenName = ({ word, by, target }: HiddenWord): string =>
-    by === 'alias' ? `"${word}" (an alias of "${target}")` : `"${word}"`;
+function hiddenName({ word, by, target }: HiddenWord): string {
+    if (by === 'topic-alias') {
+        return `"${word}" (an alias of topic "${target}")`;
+    }
+
+    return by === 'alias' ? `"${word}" (an alias of "${target}")` : `"${word}"`;
+}
 
 function wordsCheck({ hiddenWords, commands }: DoctorFacts): DoctorCheck {
     if (!hiddenWords.length) {

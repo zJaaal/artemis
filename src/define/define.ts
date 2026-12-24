@@ -4,7 +4,8 @@ import {
     RESERVED_FLAGS,
     RESERVED_SHORTS,
     SHORT_FLAG_LENGTH,
-    TOPIC_TAG
+    TOPIC_TAG,
+    TOPIC_WORD_PATTERN
 } from '../constants.js';
 import type {
     ArgDefinition,
@@ -17,6 +18,7 @@ import type {
     IsTopicFn,
     Topic
 } from '../models.js';
+import { isRecord } from '../utils/is-record.js';
 import { hasTag } from '../utils/tag.js';
 
 function fail(message: string): never {
@@ -117,6 +119,13 @@ function validateFlag(name: string, flag: FlagDefinition): void {
     }
 }
 
+/** `result` is kept as written, so only its shape is checked: a plain object. */
+function validateResult(value: unknown): void {
+    if (value !== undefined && !isRecord(value)) {
+        fail('result must be a JSON Schema object');
+    }
+}
+
 /**
  * Declares a command. The file's path inside the commands folder gives it its name
  * (`commands/setup/uve.js` is `setup uve`), so the definition only describes what it does.
@@ -154,6 +163,7 @@ export const defineCommand: DefineCommandFn = (definition) => {
 
     validateDestructive(destructive);
     validateMarker('dryRun', dryRun);
+    validateResult(extra.result);
     validateArgs(args);
     Object.entries(flags).forEach(([name, flag]) => validateFlag(name, flag));
 
@@ -171,9 +181,50 @@ export const defineCommand: DefineCommandFn = (definition) => {
     });
 };
 
-/** Describes a topic folder. Put it in `_topic.js` inside the folder. */
-export const defineTopic: DefineTopicFn = ({ description } = {}) =>
-    Object.freeze({ [TOPIC_TAG]: true, description: description ?? '' });
+function failTopic(message: string): never {
+    throw new TypeError(`defineTopic: ${message}`);
+}
+
+const isTopicWord = (value: unknown): boolean =>
+    typeof value === 'string' && TOPIC_WORD_PATTERN.test(value);
+
+function validateTopicAliases(aliases: unknown): void {
+    if (!Array.isArray(aliases)) {
+        failTopic('aliases must be an array of words');
+    }
+
+    aliases.forEach((alias: unknown) => {
+        if (!isTopicWord(alias)) {
+            failTopic(
+                `alias "${String(alias)}" must be one word with no ":" that does not start with "-", "_" or "."`
+            );
+        }
+    });
+}
+
+/**
+ * Describes a topic folder. Put it in `_topic.js` inside the folder.
+ *
+ * @throws {TypeError} when `aliases` is not an array of words or `default` is not one word.
+ */
+export const defineTopic: DefineTopicFn = ({
+    description,
+    aliases = [],
+    default: defaultWord
+} = {}) => {
+    validateTopicAliases(aliases);
+
+    if (defaultWord !== undefined && !isTopicWord(defaultWord)) {
+        failTopic('default must be one word');
+    }
+
+    return Object.freeze({
+        [TOPIC_TAG]: true,
+        description: description ?? '',
+        aliases,
+        ...(defaultWord === undefined ? {} : { default: defaultWord })
+    });
+};
 
 export const isCommand: IsCommandFn = (value): value is Command => hasTag(value, COMMAND_TAG);
 

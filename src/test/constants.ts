@@ -30,6 +30,26 @@ export const ALIAS_TOPIC_FIXTURE_DIR = fileURLToPath(
     new URL('./fixtures/alias-topic', import.meta.url)
 );
 
+export const TOPIC_DEFAULTS_FIXTURE_DIR = fileURLToPath(
+    new URL('./fixtures/topic-defaults', import.meta.url)
+);
+
+export const TOPIC_CLASH_FIXTURE_DIR = fileURLToPath(
+    new URL('./fixtures/topic-clash', import.meta.url)
+);
+
+export const TOPIC_BROKEN_FIXTURE_DIR = fileURLToPath(
+    new URL('./fixtures/topic-broken', import.meta.url)
+);
+
+export const RESULTS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/results', import.meta.url));
+
+export const BUGS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/bugs', import.meta.url));
+
+export const TOPIC_OLD_FIXTURE_DIR = fileURLToPath(
+    new URL('./fixtures/topic-old', import.meta.url)
+);
+
 export const MISSING_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/not-there', import.meta.url));
 
 /** Base values for the worktrees kit tests; expectations are built from them, never copied. */
@@ -65,5 +85,7 @@ export const NO_PROCESS_GROUPS = IS_WINDOWS; // there are no process groups to b
 export const NO_SYMLINK_LOOPS = IS_WINDOWS; // symlinks need a privilege a CI user may not have
 export const NO_OTHER_USERS_PROCESS = IS_WINDOWS; // there is no process 1 that belongs to someone else to probe
 export const REFUSES_RENAME_OVER_OPEN_FILE = IS_WINDOWS; // a rename over a file another handle has open fails there (see writeAtomic's retries)
-/** https://github.com/zJaaal/artemis/issues/20: the grandchild writes nothing at all on Windows, and nobody knows why yet. */
-export const UNDIAGNOSED_GRANDCHILD_PIPE = IS_WINDOWS;
+
+/** How `rmSync` waits for a temporary folder that something still holds. */
+export const REMOVE_MAX_RETRIES = 10;
+export const REMOVE_RETRY_DELAY_MS = 100;

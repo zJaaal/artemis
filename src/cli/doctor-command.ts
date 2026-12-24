@@ -79,6 +79,7 @@ async function readCommands(project: Project): Promise<DoctorFacts['commands']> 
             exists: true,
             warnings: registry.warnings,
             aliases: [...registry.aliases.entries()],
+            topicAliases: [...registry.topicAliases.entries()],
             loaded: [...registry.commands.values()].map((entry) => ({
                 id: entry.id,
                 destructive: canDestroy(entry.definition.destructive)
@@ -89,7 +90,7 @@ async function readCommands(project: Project): Promise<DoctorFacts['commands']> 
     }
 }
 
-/** What hides a built-in word, if anything: a command file, a topic folder, or an alias of a command. */
+/** What hides a built-in word, if anything: a command file, a topic folder, or an alias of a command or topic. */
 function hiding(
     commands: NonNullable<DoctorFacts['commands']>,
     word: string
@@ -100,9 +101,18 @@ function hiding(
         return { word, by };
     }
 
-    const target = commands.aliases?.find(([alias]) => alias === word)?.[1];
+    const aliasOf = (aliases: readonly (readonly [string, string])[] = []): string | undefined =>
+        aliases.find(([alias]) => alias === word)?.[1];
 
-    return target === undefined ? undefined : { word, by: 'alias', target };
+    const target = aliasOf(commands.aliases);
+
+    if (target !== undefined) {
+        return { word, by: 'alias', target };
+    }
+
+    const topic = aliasOf(commands.topicAliases);
+
+    return topic === undefined ? undefined : { word, by: 'topic-alias', target: topic };
 }
 
 /** The built-in words a command, topic or alias of the project hides. */

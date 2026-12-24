@@ -13,9 +13,9 @@ import {
     NO_SIGNALS,
     NO_SYMLINK_LOOPS,
     ROOT_UID,
-    UNDIAGNOSED_GRANDCHILD_PIPE,
     UNREADABLE_MODE
 } from '../test/constants.js';
+import { readMarkers } from '../test/markers.js';
 import { withMode } from '../test/permissions.js';
 import { createTempFolders } from '../test/temp.js';
 import { killTree, spawnChild } from './exec.js';
@@ -196,18 +196,25 @@ describe('spawnChild: how a child ends', () => {
         expect(outcome.timedOut).toBe(false);
     });
 
-    test.skipIf(UNDIAGNOSED_GRANDCHILD_PIPE)(
+    test(
         'a grandchild keeps its pipe after the drain: its late write does not kill it',
         async () => {
-            const marker = path.join(folders.make('artemis-exec-'), 'marker');
-            const grandchild = `process.stdout.on('error', () => {}); setTimeout(() => process.stdout.write('late', (error) => require('node:fs').writeFileSync(process.argv[1], error ? 'dead' : 'ok')), ${LATE_WRITE_MS})`;
-            const parent = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}, process.argv[1]], { stdio: 'inherit' }); process.exit(0)`;
+            const folder = folders.make('artemis-exec-');
+            const result = path.join(folder, 'result');
+            const started = path.join(folder, 'started');
+            const grandchild = `require('node:fs').writeFileSync(process.argv[2], ''); process.stdout.on('error', () => {}); setTimeout(() => process.stdout.write('late', (error) => require('node:fs').writeFileSync(process.argv[1], error ? 'dead' : 'ok')), ${LATE_WRITE_MS})`;
+            // Detached: on Windows a non-detached grandchild is killed when its Node parent exits
+            const parent = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}, process.argv[1], process.argv[2]], { stdio: 'inherit', detached: true }); process.exit(0)`;
 
-            await runNode(parent, {}, [marker]);
-            await new Promise((resolve) => setTimeout(resolve, LATE_WRITE_MS * 2));
+            await runNode(parent, {}, [result, started]);
 
-            expect(fs.readFileSync(marker, 'utf8')).toBe('ok');
-        }
+            // Not a fixed sleep: a slow machine (the Windows runner) can take longer than any gap to start node
+            await vi.waitFor(
+                () => expect(readMarkers(started, result)).toEqual({ started: true, result: 'ok' }),
+                { timeout: GRANDCHILD_LIFETIME_MS }
+            );
+        },
+        GRANDCHILD_LIFETIME_MS * 2
     );
 
     test.skipIf(NO_EXECUTE_BIT)(

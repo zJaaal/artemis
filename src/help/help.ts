@@ -16,6 +16,7 @@ import {
     DESTRUCTIVE_NOTE,
     DRY_RUN_NOTE,
     ID_SEPARATOR,
+    NEWLINE,
     NOTE_SEPARATOR,
     SECTION_SEPARATOR,
     STYLE_CODES,
@@ -38,6 +39,7 @@ import type {
     BuiltinHelpFn,
     CommandEntry,
     CommandHelpFn,
+    CommandManifestFn,
     CreateStyleFn,
     DescribeBuiltinsFn,
     FlagDefinition,
@@ -58,6 +60,7 @@ import type {
     StyleFn,
     Style,
     TableRow,
+    TopicEntry,
     TopicHelpFn,
     UsageFn
 } from '../models.js';
@@ -176,6 +179,10 @@ const argRows = (args: readonly ArgDefinition[]): TableRow[] =>
 const globalFlagsSection = (style: Style): string =>
     section('Global flags', table(flagRows(GLOBAL_FLAGS), style), style);
 
+/** The global flags named in one line: the root help is the one that explains them. */
+const globalFlagsLine = (style: Style): string =>
+    `${style.bold('Global flags')}  ${GLOBAL_FLAGS_TEXT}`;
+
 const isTopLevel = (id: string): boolean => !id.includes(ID_SEPARATOR);
 
 // The root lists top-level topics and commands; a topic lists every command under it, however
@@ -223,7 +230,7 @@ function listing(
         sections.push(section('Built-in', table(rows, style), style));
     }
 
-    sections.push(globalFlagsSection(style));
+    sections.push(prefix ? globalFlagsLine(style) : globalFlagsSection(style));
 
     return sections.join(SECTION_SEPARATOR);
 }
@@ -235,11 +242,17 @@ export const rootHelp: RootHelpFn = (bin, registry, style, builtins) =>
         style.dim(`Run "${bin} <topic>" to list a topic, or "${bin} <command> --help" for details.`)
     ].join(SECTION_SEPARATOR);
 
+/** The title of a topic's help, with its aliases and default directly under it when it has them. */
+function topicTitle({ id, description, aliases, default: command }: TopicEntry, style: Style) {
+    return [
+        `${style.bold(id)}${description ? `  ${description}` : ''}`,
+        ...(aliases ? [`${style.bold('Aliases')}  ${aliases.join(', ')}`] : []),
+        ...(command ? [`${style.bold('Default')}  ${command}`] : [])
+    ].join(NEWLINE);
+}
+
 export const topicHelp: TopicHelpFn = (_bin, registry, topic, style) =>
-    [
-        `${style.bold(topic.id)}${topic.description ? `  ${topic.description}` : ''}`,
-        listing(registry, topic.id, style)
-    ].join(SECTION_SEPARATOR);
+    [topicTitle(topic, style), listing(registry, topic.id, style)].join(SECTION_SEPARATOR);
 
 /** The help of one word: its description, usage, arguments, flags, aliases and examples. */
 function subjectHelp(bin: string, subject: HelpSubject, style: Style): string {
@@ -266,7 +279,7 @@ function subjectHelp(bin: string, subject: HelpSubject, style: Style): string {
         sections.push(section('Flags', table(flagRows(flags), style), style));
     }
 
-    sections.push(globalFlagsSection(style));
+    sections.push(globalFlagsLine(style));
 
     if (aliases.length) {
         sections.push(`${style.bold('Aliases')}  ${aliases.join(', ')}`);
@@ -330,6 +343,12 @@ const describeWord = (word: DescribedWord): ManifestCommand => ({
 
 const describeCommand = (entry: CommandEntry): ManifestCommand =>
     describeWord({ ...entry.definition, id: entry.id, usage: usage(entry) });
+
+/** The manifest entry of one command in full: the only one that carries its `result` schema. */
+export const commandManifest: CommandManifestFn = (entry) => ({
+    ...describeCommand(entry),
+    ...(entry.definition.result === undefined ? {} : { result: entry.definition.result })
+});
 
 /** The words of the shipped binary, described like commands so a caller reads both the same way. */
 export const describeBuiltins: DescribeBuiltinsFn = (builtins) =>

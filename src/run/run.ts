@@ -35,12 +35,14 @@ import { auditArgv, buildAuditLine } from '../audit/audit.js';
 import { discover } from '../discover/discover.js';
 import { markdownSection } from '../help/markdown.js';
 import { readSearch, wordsOf } from '../help/search.js';
-import { CommandError, UsageError, isUsageError } from '../errors/errors.js';
+import { CommandError, UsageError, isCommandError, isUsageError } from '../errors/errors.js';
+import { realPathOrResolve } from '../edges/files.js';
 import {
     briefHelp,
     briefListing,
     builtinHelp,
     commandHelp,
+    commandManifest,
     describeBuiltins,
     manifest,
     rootHelp,
@@ -80,6 +82,7 @@ import {
     findStrayLeading,
     hasLogFlag,
     resolve,
+    resolveCall,
     splitLeadingFlags,
     suggest
 } from '../resolve/resolve.js';
@@ -303,18 +306,17 @@ async function execute(
 /** The text and the --json data for something that was resolved. */
 function helpFor(session: Session, target: Exclude<Resolution, { kind: 'unknown' }>): HelpOutput {
     const { bin, registry, style } = session;
-    const everything = manifest(bin, registry);
 
     if (target.kind === 'topic') {
         return {
             text: topicHelp(bin, registry, target.topic, style),
-            data: topicManifest(everything, target.topic.id)
+            data: topicManifest(manifest(bin, registry), target.topic.id)
         };
     }
 
     return {
         text: commandHelp(bin, target.entry, style),
-        data: everything.commands.find((command) => command.id === target.entry.id)
+        data: commandManifest(target.entry)
     };
 }
 
@@ -589,7 +591,17 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         return EXIT_CODE.OK;
     }
 
-    const target = resolve(session.registry, rest);
+    const target = resolveCall(session.registry, { leading, rest });
+
+    if (target.kind === 'typo') {
+        // An exact command that is still a typo was typed after a flag: the order is what is wrong
+        const hint =
+            target.suggestion === target.name
+                ? `Flags go after the command: ${session.bin} ${target.suggestion} <flags>`
+                : `Did you mean "${target.suggestion}"?`;
+
+        throw new UsageError(`Unknown command "${target.name}".`, { hint });
+    }
 
     if (target.kind === 'unknown') {
         throw unknownCommand(session, target.name);
@@ -740,7 +752,12 @@ export const run: RunCliFn = async (argv, options) => {
             json: wantsJson,
             commandId: state.commandId,
             bin: options.bin,
-            log: scope.log?.path
+            log: scope.log?.path,
+            // Node reports the frames of a module by its real path; it is read only for a bug to place
+            commandsDir:
+                wantsJson && !isCommandError(error)
+                    ? realPathOrResolve(options.commandsDir)
+                    : undefined
         });
 
         return code;

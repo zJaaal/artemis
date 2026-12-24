@@ -2,8 +2,15 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { discover } from '../discover/discover.js';
 import type { Registry } from '../models.js';
-import { isGlobalFlagToken, resolve, splitLeadingFlags, suggest } from './resolve.js';
-import { COMMANDS_FIXTURE_DIR } from '../test/constants.js';
+import {
+    expandTopicAlias,
+    isGlobalFlagToken,
+    resolve,
+    resolveCall,
+    splitLeadingFlags,
+    suggest
+} from './resolve.js';
+import { COMMANDS_FIXTURE_DIR, TOPIC_DEFAULTS_FIXTURE_DIR } from '../test/constants.js';
 
 let registry: Registry;
 
@@ -140,5 +147,79 @@ describe('isGlobalFlagToken', () => {
 
     test('a flag of some command is not global', () => {
         expect(isGlobalFlagToken('--shout')).toBe(false);
+    });
+});
+
+describe('topic aliases and defaults', () => {
+    let topics: Registry;
+
+    beforeAll(async () => {
+        topics = await discover(TOPIC_DEFAULTS_FIXTURE_DIR);
+    });
+
+    test.each([
+        { name: 'data status', argv: ['data', 'status'] },
+        { name: 'data:status', argv: ['data:status'] },
+        { name: 'db status', argv: ['db', 'status'] }
+    ])('$name resolves to the command', ({ argv }) => {
+        expect(resolve(topics, argv)).toMatchObject({ entry: { id: 'db status' } });
+    });
+
+    test('resolve never applies a default', () => {
+        expect(resolve(topics, ['data'])).toMatchObject({ kind: 'topic', topic: { id: 'db' } });
+    });
+
+    test('a topic alias typed first becomes the words of its topic', () => {
+        expect(expandTopicAlias(topics, ['data', 'status'])).toEqual(['db', 'status']);
+    });
+
+    test('a topic alias after the first word is not expanded', () => {
+        expect(expandTopicAlias(topics, ['x', 'data'])).toEqual(['x', 'data']);
+    });
+
+    test('a command alias wins over the topic alias expansion', () => {
+        const clash = { ...topics, aliases: new Map([['data', 'db reset']]) };
+
+        expect(resolve(clash, ['data'])).toMatchObject({ entry: { id: 'db reset' } });
+    });
+
+    test('a typo of a topic alias suggests the alias', () => {
+        expect(suggest(topics, 'dta')).toBe('data');
+    });
+
+    const typed = (...rest: string[]) => resolveCall(topics, { leading: [], rest });
+
+    test('a call of a topic with a default is its command, with what followed', () => {
+        expect(typed('data', 'foo', '--json')).toMatchObject({
+            kind: 'command',
+            entry: { id: 'db status' },
+            rest: ['foo', '--json']
+        });
+    });
+
+    test('a call that asks for help stays at the topic', () => {
+        expect(typed('db', '-h')).toMatchObject({ kind: 'topic' });
+    });
+
+    test('a help flag typed before the topic stays at the topic too', () => {
+        expect(resolveCall(topics, { leading: ['--help'], rest: ['db'] })).toMatchObject({
+            kind: 'topic'
+        });
+    });
+
+    test('a word close to a child is a typo with that child suggested', () => {
+        expect(typed('db', 'statsu')).toEqual({
+            kind: 'typo',
+            name: 'db statsu',
+            suggestion: 'db status'
+        });
+    });
+
+    test('a word after a flag of the command is not guarded', () => {
+        expect(typed('db', '--verbose', 'statsu')).toMatchObject({ kind: 'command' });
+    });
+
+    test('words outside any topic are unknown', () => {
+        expect(typed('nothing')).toEqual({ kind: 'unknown', name: 'nothing' });
     });
 });
