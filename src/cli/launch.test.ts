@@ -13,6 +13,7 @@ import { createTempFolders } from '../test/temp.js';
 import { readRunningPackage } from '../edges/package-info.js';
 import { cli } from './index.js';
 import {
+    AGENTS_USAGE_LINE,
     DOCTOR_USAGE_LINE,
     HISTORY_USAGE_LINE,
     INIT_USAGE_LINE,
@@ -243,6 +244,7 @@ describe('cli: the built-in words in help', () => {
             'init',
             'state',
             'skill',
+            'agents',
             'doctor',
             'history',
             'new'
@@ -266,6 +268,7 @@ describe('cli: the built-in words in help', () => {
             INIT_USAGE_LINE,
             STATE_USAGE_LINE,
             SKILL_USAGE_LINE,
+            AGENTS_USAGE_LINE,
             DOCTOR_USAGE_LINE,
             HISTORY_USAGE_LINE,
             NEW_USAGE_LINE

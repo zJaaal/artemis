@@ -365,7 +365,7 @@ export default defineCommand({
 
     assert.deepEqual(
         builtins.map((builtin) => builtin.id),
-        ['init', 'state', 'skill', 'doctor', 'history', 'new'],
+        ['init', 'state', 'skill', 'agents', 'doctor', 'history', 'new'],
         'help --json lists the built-in words'
     );
 

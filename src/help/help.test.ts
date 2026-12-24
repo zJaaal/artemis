@@ -292,6 +292,7 @@ describe('help: the binary’s own words', () => {
             'init',
             'state',
             'skill',
+            'agents',
             'doctor',
             'history',
             'new'

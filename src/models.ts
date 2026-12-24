@@ -910,7 +910,13 @@ export type Bound = {
 export type RangeBody = { numbers: number[] };
 
 /** What the words after `doctor` ask for. */
-export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean };
+export type PlainWordsRead = { json: boolean; help: boolean; quiet: boolean };
+
+/** The words after a word that takes no arguments; anything but its flags is a UsageError. */
+export type ParsePlainWordsFn = (
+    words: readonly string[],
+    of: { word: string; usage: string }
+) => PlainWordsRead;
 
 export type ParseVersionFn = (text: string) => Version | undefined;
 export type CheckRangeFn = (version: string, range: string) => RangeVerdict;
@@ -1041,6 +1047,13 @@ export type SkillWords = {
 };
 
 export type ParseSkillWordsFn = (words: readonly string[]) => SkillWords;
+
+/** `art agents [--quiet] [--json]`. Returns the exit code. */
+export type AgentsCommandFn = (
+    words: string[],
+    options: CliOptions,
+    cwd: string
+) => Promise<number>;
 
 /** `art skill [--write <path>] [--yes] [--quiet] [--json]`. Returns the exit code. */
 export type SkillCommandFn = (words: string[], options: CliOptions, cwd: string) => Promise<number>;
@@ -1625,6 +1638,12 @@ export type ResolveStateDirFn = (project: Project) => string;
 export type ResolveAuditFileFn = (project: Project, route: CliRoute) => string | undefined;
 
 /** The project of a folder, or a CommandError that says what to create (`noProjectError` of the route). */
+export type AssertCommandsFolderFn = (
+    settings: CliSettings,
+    project: Project,
+    route: CliRoute
+) => void;
+
 export type ProjectOrThrowFn = (cwd: string, route: CliRoute) => Project;
 
 /** What to say when no project is found from a folder upwards. */
@@ -1743,6 +1762,9 @@ export type AgentsInput = {
 
 /** What happens to one file; `text` is there for a file to write. */
 export type AgentsStep = { path: string; action: ListingAction; text?: string };
+
+export type AgentFilePathsFn = (root: string) => [agents: string, claude: string];
+export type ReadAgentFileFn = (file: string) => TextFile | undefined;
 
 export type PlanAgentsFn = (input: AgentsInput, block: string) => AgentsStep[];
 export type AppendedTextFn = (existing: string, addition: string) => string;
