@@ -274,6 +274,36 @@ A variable shown without a value counts when it is set and not `0`, `false`, `no
 
 `session` is `ARTEMIS_SESSION` (trimmed, cut at 64 characters), or else the variable of the agent found: `CLAUDE_CODE_SESSION_ID` (claude-code), `CODEX_THREAD_ID` (codex), `AMP_CURRENT_THREAD_ID` (amp), `COPILOT_AGENT_SESSION_ID` (github-copilot) or `OPENCODE_SESSION_ID` (opencode). A declared session needs no actor: the line then has `session` and no `by`.
 
+##### Naming your agents
+
+Claude Code, in `.claude/settings.json` (it applies to every command the session runs):
+
+```json
+{ "env": { "ARTEMIS_ACTOR": "reviewer" } }
+```
+
+Any harness, from the shell:
+
+```sh
+ARTEMIS_ACTOR=builder codex                     # this one start
+export ARTEMIS_ACTOR=builder; codex             # or every start from this shell
+```
+
+GitHub Actions, on the job:
+
+```yaml
+env:
+    ARTEMIS_ACTOR: nightly-cleanup
+```
+
+An orchestrator sets both variables in each worker's environment when it starts it, one name per worker:
+
+```sh
+ARTEMIS_ACTOR=worker-tests ARTEMIS_SESSION=task-42 codex
+```
+
+Without `ARTEMIS_ACTOR`, common agents are still guessed.
+
 #### What the trail keeps
 
 **Your data stays on your machine.** The audit trail is a local file, and it keeps every run exactly as it was typed, arguments included, so mind personal data and secrets in arguments. Artemis collects nothing and sends nothing anywhere.

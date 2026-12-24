@@ -179,6 +179,7 @@ Everything an agent needs to call a command and to write one is in [AGENTS.md](A
 - **Quiet runs.** `--quiet` hides warnings and child output; `--log <file>` keeps everything in a file and names it in the envelope, and a failed child comes back with its `tail`.
 - **A failed call says what is valid.** A usage error's `hint` is the command's usage and the global flags, and a failed child can come back with the `errorLines` its `errorPattern` matched.
 - **`art history`** shows the recorded runs of your commands, **`art skill`** writes a short `SKILL.md` from them, and **`art doctor`** says why a stale install runs and which commands keep failing.
+- **`ARTEMIS_ACTOR`** names an agent in `art history` (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
 
 ## Documentation
 
