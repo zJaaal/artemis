@@ -2,17 +2,19 @@
 
 # How files become commands
 
-| What you write                | What you get                                                       |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `commands/hello.js`           | `art hello`                                                        |
-| `commands/db/migrate.js`      | `art db migrate`, and also `art db:migrate`                        |
-| `commands/db/_topic.js`       | the description of the `db` group (`defineTopic({ description })`) |
-| `commands/_shared.js`         | nothing: files and folders starting with `_` or `.` are private    |
-| `aliases: ['m']` in a command | `art m` runs it too                                                |
+| What you write                 | What you get                                                    |
+| ------------------------------ | --------------------------------------------------------------- |
+| `commands/hello.js`            | `art hello`                                                     |
+| `commands/db/migrate.js`       | `art db migrate`, and also `art db:migrate`                     |
+| `commands/db/_topic.js`        | the `db` group: its description, aliases and default command    |
+| `commands/_shared.js`          | nothing: files and folders starting with `_` or `.` are private |
+| `aliases: ['m']` in a command  | `art m` runs it too                                             |
+| `aliases: ['data']` in a topic | `art data migrate` is `art db migrate`                          |
+| `default: 'status'` in a topic | `art db` runs `db status`                                       |
 
 - Only `.js` files are commands. A folder with at least one command becomes a topic automatically, however deep.
 - A file that does not default-export `defineCommand(...)`, or that throws when it loads, is **skipped with a warning** on stderr, so one bad file does not take the CLI down.
-- An alias that is already the name of a command, a topic or another alias is ignored with a warning.
+- An alias that is already the name of a command, a topic or another alias is ignored with a warning. Topic aliases are claimed after command aliases.
 - Words are matched greedily: `art db migrate --force` is the command `db migrate` with the flag `--force`.
 - A mistyped name suggests the closest one: `Did you mean "hello"?`.
 
@@ -22,8 +24,14 @@ A topic file:
 // commands/db/_topic.js
 import { defineTopic } from '@zjaaal/artemis';
 
-export default defineTopic({ description: 'Database tasks' });
+export default defineTopic({ description: 'Database tasks', aliases: ['data'], default: 'status' });
 ```
+
+- **`aliases`** are other words for the topic, typed as the first word of a call: each is one word with no `:` that does not start with `-`, `_` or `.`.
+- **`default`** is the file name, without `.js`, of a command directly in the folder. A call that names only the topic runs it, and the words and flags after the topic are that command's: `art db --json` is `art db status --json`, and `art db foo` is `art db status foo`. Its own parsing, confirmation and `--dry-run` apply, and the audit trail records `db status`.
+    - A word close in spelling to a command or sub-topic of the topic is an unknown command with a suggestion, never the default (`art db rset`: `Did you mean "db reset"?`).
+    - `art db --help`, `art db help` and `art help db` show the topic. `art db foo --help` shows the default command.
+    - A default that is not a command in the topic is ignored with a warning, and so is a `_topic.js` that does not load or does not export `defineTopic(...)`.
 
 ## Writing a command: `defineCommand`
 
@@ -54,6 +62,18 @@ export default defineCommand({
     }
 });
 ```
+
+**`result`** is an optional JSON Schema of what `run` returns. It must be an object; it is kept as written and never checked at runtime. It shows in one command's entry only (`help <command> --json` and `<command> --help --json`). With `// @ts-check` (or in TypeScript) `run` must return the type it describes, or a promise of it:
+
+| Schema                                      | Type                                               |
+| ------------------------------------------- | -------------------------------------------------- |
+| `{ type: 'string' \| 'boolean' \| 'null' }` | the same                                           |
+| `{ type: 'number' \| 'integer' }`           | `number`                                           |
+| `{ type: [a, b] }`, `{ anyOf: [...] }`      | the union of each                                  |
+| `{ type: 'array', items }`                  | an array of the items (`unknown[]` without them)   |
+| `{ type: 'object', properties, required }`  | the `required` keys, the other properties optional |
+| `{ enum: [...] }`, `{ const: v }`           | those literal values                               |
+| anything else                               | `unknown`                                          |
 
 ### Definition fields
 
@@ -137,19 +157,19 @@ const { code, output } = await ctx.exec('docker', ['compose', 'up', '-d'], { cwd
 
 How the child's output travels is the first row that applies:
 
-| Mode                    | Child stdout                                         | Child stderr           | Kept for `tail` |
-| ----------------------- | ---------------------------------------------------- | ---------------------- | --------------- |
-| `capture` or `readOnly` | into `output`, not shown                             | same                   | yes             |
-| `--quiet`               | piped, not shown                                     | piped, not shown       | yes             |
-| `--json`                | piped, shown on **stderr** (stdout stays one object) | piped, shown on stderr | yes             |
-| text with `--log`       | piped, shown on stdout                               | piped, shown on stderr | yes             |
-| text, none of the above | inherited: colors and progress bars keep working     | inherited              | no              |
+| Mode                    | Child stdout                                     | Child stderr           | Kept for `tail` |
+| ----------------------- | ------------------------------------------------ | ---------------------- | --------------- |
+| `capture` or `readOnly` | into `output`, not shown                         | same                   | yes             |
+| `--quiet`               | piped, not shown                                 | piped, not shown       | yes             |
+| `--json`                | piped, not shown (stdout stays one object)       | piped, not shown       | yes             |
+| text with `--log`       | piped, shown on stdout                           | piped, shown on stderr | yes             |
+| text, none of the above | inherited: colors and progress bars keep working | inherited              | no              |
 
 `--log` is a copy of every piped row, not a mode of its own. Piping loses the child's colors and progress bars, so text mode keeps the child on your terminal unless something needs the bytes (`--json`, `--quiet`, `--log` or `capture`): a person who runs with `--log` gives them up for that run.
 
-A child that exits non-zero fails the command (exit `1`) with "<command> exited with code N", and the failure envelope carries `tail`, the last 40 lines of the child (each cut at 500 characters). In text mode, when the output was hidden (`--quiet` or `capture`), the tail is printed under the error so a person sees why. A missing executable is "<command> was not found". Output comes back in `output` only to a call that passes `capture` or `readOnly`; every other call returns `''`, so a child that runs for hours does not grow Artemis's memory. Every child a command started is killed when its `run` ends, concurrent ones included. On macOS and Linux only the child itself is signalled, and on Windows the child and everything it started are ended (`taskkill /T /F`). So on macOS and Linux a process the child started (a dev server behind `npm run dev`) keeps running and keeps its port (under `--json`, `--quiet`, `--log` or `capture` its output pipe stays open and is read and thrown away while Artemis runs; once Artemis exits the pipe closes, and a grandchild that writes then may die), so run the program itself (not `npm run dev`) or stop it in its own way. A `timeoutMs` ends the child the same way: only the child on macOS and Linux, the child and everything it started on Windows. A SIGTERM sent to Artemis alone is not forwarded to its children: signal the process group.
+A child that exits non-zero fails the command (exit `1`) with "<command> exited with code N", and the failure envelope carries `tail`, the last 20 lines of the child (each cut at 200 characters). In text mode, when the output was hidden (`--quiet` or `capture`), the tail is printed under the error so a person sees why. A missing executable is "<command> was not found". Output comes back in `output` only to a call that passes `capture` or `readOnly`; every other call returns `''`, so a child that runs for hours does not grow Artemis's memory. Every child a command started is killed when its `run` ends, concurrent ones included. On macOS and Linux only the child itself is signalled, and on Windows the child and everything it started are ended (`taskkill /T /F`). So on macOS and Linux a process the child started (a dev server behind `npm run dev`) keeps running and keeps its port (under `--json`, `--quiet`, `--log` or `capture` its output pipe stays open and is read and thrown away while Artemis runs; once Artemis exits the pipe closes, and a grandchild that writes then may die), so run the program itself (not `npm run dev`) or stop it in its own way. A `timeoutMs` ends the child the same way: only the child on macOS and Linux, the child and everything it started on Windows. A SIGTERM sent to Artemis alone is not forwarded to its children: signal the process group.
 
-**`errorPattern`** keeps the lines of a failed child that match a `RegExp`, next to `tail`. The whole output is read as it streams (the same cleaned lines `tail` sees, from stdout and stderr), so a build that printed its one error line long before the last 40 still gets it: the first 20 matches, each cut at 500 characters, go into the error as `errorLines`, out in the envelope right after `tail`, and in text under "Error lines" (before the tail, when the output was hidden). With `reject: false`, a non-zero exit returns `{ code, output, skipped, errorLines }`. When nothing matches, or the child succeeded, there is no `errorLines`. It **pipes** a child that would have shown itself on the terminal (the child's output still reaches stdout and stderr, but it loses its colors and progress bars), and a pattern with the `g` or `y` flag is a `TypeError`, because those make `test` remember where it was.
+**`errorPattern`** keeps the lines of a failed child that match a `RegExp`, next to `tail`. The whole output is read as it streams (the same cleaned lines `tail` sees, from stdout and stderr), so a build that printed its one error line long before the last 20 still gets it: the first 20 matches, each cut at 200 characters, go into the error as `errorLines`, out in the envelope right after `tail`, and in text under "Error lines" (before the tail, when the output was hidden). With `reject: false`, a non-zero exit returns `{ code, output, skipped, errorLines }`. When nothing matches, or the child succeeded, there is no `errorLines`. It **pipes** a child that would have shown itself on the terminal (the child's output still reaches stdout and stderr, but it loses its colors and progress bars), and a pattern with the `g` or `y` flag is a `TypeError`, because those make `test` remember where it was.
 
 ```js
 await ctx.exec('mvn', ['package'], { errorPattern: /\[ERROR\]/ });
