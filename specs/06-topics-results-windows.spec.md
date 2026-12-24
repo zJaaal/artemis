@@ -47,7 +47,7 @@ export default defineTopic({ description: 'Feature experiments', aliases: ['exp'
 
 1. **Command aliases first, as today:** a command alias in `first` still wins.
 2. **Topic alias expansion:** after `first` is split on `:`, a first token that is a topic alias is replaced by the words of its topic id. So `exp list`, `exp:list` and `experiments list` all resolve the same way. Only the first word is expanded, as with command aliases. The expansion is exported as `expandTopicAlias(registry, tokens): string[]` and is used by resolution and by `art history`'s filter: the whole typed string is tried first as a command id or alias (as today), else `expandTopicAlias` then `findCommand` (`art history exp list` filters to `experiments list`). `art history exp:list` stays unsupported, as `art history experiments:list` is today.
-3. **The default** is applied only by `dispatch` for a typed call (`run.ts`), never by `resolve` itself, so `help`, `--brief`, `--search` and `history` keep seeing a topic. When the longest match is a topic that has a `default`, the call runs that command:
+3. **The default** is applied only for a typed call, never by `resolve` itself. The decision (topic help, typo guard, or the default command with its tokens) is an exported pure function in `src/resolve/resolve.ts` (JSDoc, its type in models.ts; `editDistance` and `maxSuggestDistance` stay private), which `dispatch` in `run.ts` only calls, so `help`, `--brief`, `--search` and `history` keep seeing a topic. When the longest match is a topic that has a `default`, the call runs that command:
    - `art db` runs `db status` with no arguments.
    - `art db --json -y` runs `db status --json -y`.
    - `art db foo bar` (no command or sub-topic `db foo`) runs `db status foo bar`: the words after the topic become the default command's tokens (owner's choice: flags and arguments). The default's own parsing rejects an argument it does not take (exit 2), and its `destructive` confirmation applies as usual.
@@ -111,24 +111,31 @@ This is a diagnosis first, because nobody knows the cause. The most likely one i
 
 Measured on a 10-command project. Agent shells read stderr too, so what goes to stderr costs tokens.
 
-1. **`--json` stops echoing child output.** `pickExecMode` (`src/context/exec.ts`) returns `{ pipe: true, echo: 'none', keep: true }` under `--json` (`capture` and `--quiet` keep their branch first). Both child streams are still read for `tail`, `errorLines` and `--log`, and stdout stays one object. Measured: a 300-line child costs 11,383 B under `--json` today, against 81 B with `--quiet`. A person running `--json` in a terminal loses the live progress; `--log` still has it.
-2. **A smaller `tail`:** `EXEC_TAIL_LINES` goes to 20 and `EXEC_TAIL_LINE_CHARS` to 200 (`src/constants.ts`). `errorLines` (20 lines) is unchanged.
+1. **`--json` stops echoing child output.** `pickExecMode` (`src/context/exec.ts`) makes `json` a third named term of the `capture || quiet` branch, which returns `EXEC_PIPED_HIDDEN`. `'stderr'` leaves `ExecMode.echo` (models.ts) and its branch leaves `echo` in `run-exec.ts`. Both child streams are still read for `tail`, `errorLines` and `--log`, and stdout stays one object. Measured: a 300-line child costs 11,383 B under `--json` today, against 81 B with `--quiet`. A person running `--json` in a terminal loses the live progress; `--log` still has it.
+2. **A smaller `tail`:** `EXEC_TAIL_LINES` goes to 20 and `EXEC_TAIL_LINE_CHARS` to 200 (`src/constants.ts`). `errorLines` keeps its 20 lines, now cut at 200 characters too (it shares `tailChars`; owner's token rule).
 3. **Text help states the global flags in one line, not a table,** for one command's, one built-in's and one topic's help: the section becomes `Global flags  <GLOBAL_FLAGS_TEXT>`, the string usage errors already use. The root help (`art`, `art help`) keeps the table. Measured: 480 of the 613 B of a command's `--help`.
-4. **A bug under `--json` says where it happened.** When a plain `Error` (not a `CommandError` or `UsageError`) fails a command, the failure envelope gains `at` as its last key. `at` is the first stack frame whose file is inside the commands folder, written as `<path relative to the folder that holds the commands folder>:<line>:<column>` (`commands/db/reset.js:12:5`). It is left out when no frame is in the commands folder. The text output (the dim stack) is unchanged.
+4. **A bug under `--json` says where it happened.** When a plain `Error` (not a `CommandError` or `UsageError`) fails a command, the failure envelope gains `at` as its last key. `at` is the first stack frame whose file is inside the commands folder, written as `<path relative to the folder that holds the commands folder>:<line>:<column>` (`commands/db/reset.js:12:5`). It is left out when no frame is in the commands folder. The text output (the dim stack) is unchanged. Placement: a pure `src/utils/stack-frame.ts` exports `commandFrame(stack, commandsDir): string | undefined`; it reads `file://` frames (decoded with `fileURLToPath`), keeps the first inside the folder with the existing `relativeInside`, and prints `/` separators on every platform. `run.ts` resolves the folder with the existing edge `realPathOrResolve` (`src/edges/files.ts`), because Node reports ES module frames by their real path, only when a plain `Error` failed under `--json`, and passes it through `ReportContext`. Types in models.ts, the frame pattern in constants.ts.
 
-Tests: one per item, beside its source. Item 1 changes the mode-table cases of `exec.test.ts` for `--json`, and item 3 changes the text-help expectations of the global-flags section: those are the only existing expectations this spec edits.
+Tests, beside their source, one case each:
+- item 1: under `--json` nothing of the child reaches stderr; `tail` is still filled; `--log` still has the output;
+- item 2: the new limits for `tail` and `errorLines`;
+- item 3: a command, a built-in and a topic print the one line; the root still prints the table;
+- item 4: a frame in a command file; a frame in a `_helpers.js`; no frame in the folder, no key; a `CommandError`, no key; a symlinked commands folder; `at` is the last key; the text output has no `at`.
+
+Existing expectations this spec edits, and only these: the `--json` cases of the mode table in `src/context/exec.test.ts`; `src/context/run-exec.test.ts` "--json shows the child on stderr" (renamed "--json shows nothing of the child on stderr", expecting empty stderr); the two `EXEC_TAIL_LINE_CHARS` cases of `src/context/error-pattern.test.ts` (new limit); the global-flags section of text-help expectations.
 
 ## 4. Docs, changelog, release
 
 - **`AGENTS.md`:**
   - Under "Adding a command", the `_topic.js` line names `aliases` and `default`, and a short rule says what `art db foo` does.
   - Under "Calling a command", the manifest description names `result` (one command's entry only) and the topic keys.
-- **`docs/commands.md`:** the table and the topic-file section gain aliases and a default, and the `defineCommand` section gains `result` with the subset table in short.
+  - The definition rules: `result`, when given, must be an object (the "any other field passes through" rule says so).
+  - Part 5: the `ctx.exec` bullet ("under `--json` the child's stdout goes to stderr"), the `errorPattern` bullet ("the last 40"), the `tail` numbers and the envelope's key list (`at`).
+- **`docs/commands.md`:** the table and the topic-file section gain aliases and a default, and the `defineCommand` section gains `result` with the subset table in short. Part 5: the `--json` row of the output table, and the `tail`/`errorLines` numbers ("40 lines, 500 characters", "the last 40").
 - **`CHANGELOG.md`:** under `## 1.4.0 (<date of the implementing commit, YYYY-MM-DD>)` (the coordinator adjusts it at merge):
   - **Added:** topic aliases and defaults, `result`.
-  - **Changed:** a broken `_topic.js` is now a warning; under `--json` a child's output is no longer echoed to stderr; `tail` is at most 20 lines of 200 characters; text help of a command, built-in or topic states the global flags in one line.
+  - **Changed:** a broken `_topic.js` is now a warning; under `--json` a child's output is no longer echoed to stderr; `tail` is at most 20 lines of 200 characters, and `errorLines` lines are cut at 200; text help of a command, built-in or topic states the global flags in one line.
   - **Added** also: `at` on the failure envelope of a bug.
-  - AGENTS.md: the `ctx.exec` bullet ("under `--json` the child's stdout goes to stderr"), the `tail` numbers and the envelope's key list (`at`) follow part 5.
   - **Breaking:** a `result` field that was passed through untouched and is not an object is now a `TypeError`, with a `docs/upgrading.md` section "Upgrading to 1.4".
 - **`package.json`:** `version` becomes `1.4.0`. The PR carries the `release` label.
 - **README:** unchanged, unless a sentence there contradicts the above.
@@ -136,8 +143,8 @@ Tests: one per item, beside its source. Item 1 changes the mode-table cases of `
 ## Acceptance
 
 - `pnpm run test:all`, `pnpm run build`, `check-exports`, `check-bin` and `check-lock` pass, and CI passes on Linux (Node 22, 24) and Windows (Node 24).
-- Every behavior in parts 1–3 has a test beside its source (CONTRIBUTING rules), including every warning text, `exp:list`, `art db foo` reaching the default, `art db --help` showing the topic, and the audit line of a default call naming the default command.
-- A project without topic aliases, defaults or `result` prints what 1.3.0 prints: every existing help, manifest and brief test passes with its expectations unedited (except the global-flags section of text help, part 5), and one new test asserts that a fixture tree with none of them has no `aliases`, `default` or `result` key anywhere in `help --json` and `help <command> --json` (no golden copies, no snapshots).
+- Every behavior in parts 1–3 and 5 has a test beside its source (CONTRIBUTING rules), including every warning text, `exp:list`, `art db foo` reaching the default, `art db --help` showing the topic, and the audit line of a default call naming the default command.
+- A project without topic aliases, defaults or `result` prints what 1.3.0 prints: every existing help, manifest and brief test passes with its expectations unedited (except the global-flags section of text help, part 5), and two new tests: no topic entry of `help --json` has `aliases` or `default`, and `help <command> --json` of a command without `result` has no `result` key (no golden copies, no snapshots).
 
 ## Decisions
 
