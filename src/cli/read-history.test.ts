@@ -119,6 +119,37 @@ describe('readHistory: invoked runs', () => {
     });
 });
 
+describe('readHistory: a trail with lines of 1.4.0 and of 1.5.0', () => {
+    const invoked = { by: 'hefesto', session: 'one' };
+
+    const mixed = (): string =>
+        trailWith([
+            line({ time: 't1' }),
+            line({ time: 't4' }),
+            line({ time: 't3', parent: 'w', ...invoked }),
+            line({ time: 't2', id: 'w', ...invoked })
+        ]);
+
+    const timesOf = (options: ReadHistoryOptions = {}): string[] =>
+        readHistory(mixed(), options).entries.map((entry) => entry.time);
+
+    test('the default leaves out the invoked line', () => {
+        expect(timesOf()).toEqual(['t4', 't2', 't1']);
+    });
+
+    test('all gives every line, newest first', () => {
+        expect(timesOf({ all: true })).toEqual(['t4', 't3', 't2', 't1']);
+    });
+
+    test('by keeps only the caller of that actor', () => {
+        expect(timesOf({ by: 'hefesto' })).toEqual(['t2']);
+    });
+
+    test('session keeps only the caller of that session', () => {
+        expect(timesOf({ session: 'one' })).toEqual(['t2']);
+    });
+});
+
 describe('readHistory: a file that is not there or cannot be read', () => {
     test('a missing file has no runs', () => {
         const file = path.join(folders.make('artemis-read-history-'), AUDIT_FILE_NAME);

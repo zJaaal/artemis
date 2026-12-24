@@ -303,7 +303,7 @@ export type ContextParts = {
     style: Style;
     registry: Registry;
     invoke: InvokeFn;
-    /** Where `ctx.plan` collects its steps: shared with the commands this one invokes. */
+    /** Adds a step of `ctx.plan` to this command's plan and to every caller's above it. */
     addStep: AddStepFn;
     /** The name help shows (`art`): put in front of every line `ctx.next` is given. */
     bin: string;
@@ -675,8 +675,9 @@ export type SplitLeadingFlagsFn = (argv: readonly string[]) => LeadingFlags;
 export type IsGlobalFlagTokenFn = (token: string) => boolean;
 export type BeforeTerminatorFn = (argv: readonly string[]) => string[];
 export type JsonRequestedFn = (argv: readonly string[]) => boolean;
-/** The exit code of a failure: the one a tagged error carries when it is a failure code, else 1. */
+/** The exit code a failed run ends with. */
 export type ExitCodeOfFn = (error: unknown) => ExitCode;
+/** The exit code of a failure: the one a tagged error carries when it is a failure code, else 1. */
 export type FailureCodeOfFn = (value: unknown) => ExitCode;
 /** `extraNames` are words the registry does not know but a caller may mean (the binary's built-ins). */
 export type SuggestFn = (

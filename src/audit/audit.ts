@@ -69,6 +69,7 @@ function namingPart(text: string): string {
     return name;
 }
 
+/** The agent a value of `AI_AGENT` or `AGENT` names, or undefined when it names none. */
 export const agentNameOf: AgentNameOfFn = (value) => {
     const text = value.trim().toLowerCase();
 

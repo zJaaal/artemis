@@ -250,6 +250,19 @@ describe('the audit trail: who ran it', () => {
         expect(trailOf(root)[0]).toMatchObject({ by: 'claude-code', byGuessed: true });
     });
 
+    test('a detected agent confirms nothing: a destructive command is still refused', async () => {
+        const root = projectRoot();
+
+        await art(['db', 'reset', '--json'], root, undefined, { CLAUDECODE: '1' });
+
+        expect(trailOf(root)[0]).toMatchObject({
+            ran: false,
+            yes: false,
+            exitCode: EXIT_CODE.FAILED,
+            by: 'claude-code'
+        });
+    });
+
     test('a usage error carries the actor too', async () => {
         const root = projectRoot();
 

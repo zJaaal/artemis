@@ -148,6 +148,7 @@ const compareText = (first: string, second: string): number => {
     return first < second ? -1 : 1;
 };
 
+/** The runs newest first by the time each started; runs of the same time in reverse file order. */
 export const newestFirst: NewestFirstFn = (entries) =>
     // The sort is stable, so reversing first leaves runs of the same time in reverse file order
     [...entries].reverse().sort((first, second) => compareText(second.time, first.time));
