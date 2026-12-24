@@ -270,11 +270,21 @@ export type Command<
     dryRun: boolean;
 };
 
-/** What `defineTopic` takes: only the description is kept. */
-export type TopicDefinition = { description?: string };
+/** What `defineTopic` takes. */
+export type TopicDefinition = {
+    description?: string;
+    /** Other words for the topic, typed as the first word of a call. */
+    aliases?: readonly string[];
+    /** The command of the folder that a call naming only the topic runs: its file name without `.js`. */
+    default?: string;
+};
 
 /** What `defineTopic` returns. */
-export type Topic = { readonly description: string };
+export type Topic = {
+    readonly description: string;
+    readonly aliases: readonly string[];
+    readonly default?: string;
+};
 
 export type DefineCommandFn = <
     const TArgs extends ArgDefinitions = [],
@@ -427,13 +437,25 @@ export type ChoiceCheck = {
 // ---------------------------------------------------------------------------------------------
 
 export type CommandEntry = { id: string; file: string; definition: Command };
-export type TopicEntry = { id: string; description: string };
+export type TopicEntry = {
+    id: string;
+    description: string;
+    /** The aliases the topic got: absent when it has none. */
+    aliases?: string[];
+    /** The full id of the command a typed call of the topic runs: absent when it has none. */
+    default?: string;
+};
+
+/** What a topic file asks for, before discovery has checked it against the commands. */
+export type TopicClaim = { aliases: readonly string[]; default: string | undefined };
 
 export type Registry = {
     commands: Map<string, CommandEntry>;
     topics: Map<string, TopicEntry>;
     /** Alias -> command id. */
     aliases: Map<string, string>;
+    /** Topic alias -> topic id. */
+    topicAliases: Map<string, string>;
     warnings: string[];
 };
 
@@ -443,7 +465,12 @@ export type DiscoverFn = (commandsDir: string) => Promise<Registry>;
 export type DirectoryEntry = { name: string; isDirectory: boolean };
 
 /** Where discovery is: the registry being filled and the folder it started from. */
-export type WalkContext = { registry: Registry; root: string };
+export type WalkContext = {
+    registry: Registry;
+    root: string;
+    /** Topic id -> what its topic file asks for. */
+    topicClaims: Map<string, TopicClaim>;
+};
 
 export type ListDirectoryFn = (dir: string) => DirectoryEntry[];
 export type PathExistsFn = (path: string) => boolean;
@@ -499,12 +526,20 @@ export type ImportDefaultFn = (file: string) => Promise<unknown>;
 export type IsThenableFn = (value: unknown) => value is PromiseLike<unknown>;
 export type MessageOfFn = (error: unknown) => string;
 
+/** A topic named on a command line, and what was typed after it. */
+export type TopicCall = { topic: TopicEntry; rest: string[] };
+
 export type Resolution =
     | { kind: 'command'; entry: CommandEntry; rest: string[] }
     | { kind: 'topic'; topic: TopicEntry; rest: string[] }
     | { kind: 'unknown'; name: string };
 
 export type ResolveFn = (registry: Registry, argv: readonly string[]) => Resolution;
+
+/** What a typed call runs: `typo` is a word after a topic with a default that is close to `suggestion`. */
+export type CallResolution = Resolution | { kind: 'typo'; name: string; suggestion: string };
+
+export type ResolveCallFn = (registry: Registry, line: LeadingFlags) => CallResolution;
 
 /** The flags typed before the command name, and everything from the command name on. */
 export type LeadingFlags = { leading: string[]; rest: string[] };
@@ -521,6 +556,7 @@ export type SuggestFn = (
     extraNames?: readonly string[]
 ) => string | undefined;
 export type FindCommandFn = (registry: Registry, id: string) => CommandEntry | undefined;
+export type ExpandTopicAliasFn = (registry: Registry, tokens: readonly string[]) => string[];
 
 // ---------------------------------------------------------------------------------------------
 // Help and the manifest
@@ -757,8 +793,12 @@ export type InstallFacts = {
 
 export type InstallCheckFn = (facts: InstallFacts) => DoctorCheck;
 
-/** A built-in word that something of the project hides: a command file, a topic folder or an alias (of `target`). */
-export type HiddenWord = { word: string; by: 'file' | 'folder' | 'alias'; target?: string };
+/** A built-in word that something of the project hides: a command file, a topic folder or an alias (of the command or topic `target`). */
+export type HiddenWord = {
+    word: string;
+    by: 'file' | 'folder' | 'alias' | 'topic-alias';
+    target?: string;
+};
 
 /** What the doctor found out about the project, read by edges: the checks decide from it. */
 export type DoctorFacts = {
@@ -775,6 +815,7 @@ export type DoctorFacts = {
               problem?: string;
               /** Every alias with the id of its command, to see which one is called like a built-in word. */
               aliases?: readonly (readonly [alias: string, id: string])[];
+              topicAliases?: readonly (readonly [alias: string, id: string])[];
               /** Every command that loads, and whether it is destructive: what the health checks need. */
               loaded?: readonly { id: string; destructive: boolean }[];
           }

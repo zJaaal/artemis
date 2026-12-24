@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { describe, expect, test } from 'vitest';
 
 import { discover } from './discover.js';
@@ -6,7 +8,10 @@ import {
     ALIAS_TOPIC_FIXTURE_DIR,
     BAD_COMMANDS_FIXTURE_DIR,
     COMMANDS_FIXTURE_DIR,
-    MISSING_FIXTURE_DIR
+    MISSING_FIXTURE_DIR,
+    TOPIC_BROKEN_FIXTURE_DIR,
+    TOPIC_CLASH_FIXTURE_DIR,
+    TOPIC_DEFAULTS_FIXTURE_DIR
 } from '../test/constants.js';
 
 describe('discover', () => {
@@ -79,5 +84,99 @@ describe('discover', () => {
 
         expect(registry.warnings).toEqual(['alias "math" of "solo" is already taken; ignored']);
         expect(registry.aliases.has('math')).toBe(false);
+    });
+});
+
+describe('discover: topic aliases and defaults', () => {
+    test('a topic alias points at its topic id', async () => {
+        const registry = await discover(TOPIC_DEFAULTS_FIXTURE_DIR);
+
+        expect(registry.topicAliases.get('data')).toBe('db');
+    });
+
+    test('a topic entry carries its aliases and the full id of its default', async () => {
+        const registry = await discover(TOPIC_DEFAULTS_FIXTURE_DIR);
+
+        expect(registry.topics.get('db')).toEqual({
+            id: 'db',
+            description: 'The database',
+            aliases: ['data'],
+            default: 'db status'
+        });
+    });
+
+    test('a topic with neither has neither key', async () => {
+        const registry = await discover(TOPIC_DEFAULTS_FIXTURE_DIR);
+
+        expect(registry.topics.get('db seed')).toEqual({ id: 'db seed', description: '' });
+    });
+
+    test.each([
+        {
+            name: 'a command id',
+            warning: 'alias "solo" of topic "alpha" is already taken; ignored'
+        },
+        { name: 'a topic id', warning: 'alias "beta" of topic "alpha" is already taken; ignored' },
+        {
+            name: 'a command alias',
+            warning: 'alias "s" of topic "alpha" is already taken; ignored'
+        },
+        {
+            name: 'an earlier alias of the same topic',
+            warning: 'alias "x" of topic "alpha" is already taken; ignored'
+        },
+        {
+            name: 'an alias of a topic with an earlier id',
+            warning: 'alias "x" of topic "beta" is already taken; ignored'
+        },
+        {
+            name: 'a default that is no command',
+            warning: 'default "nope" of topic "alpha" is not a command in it; ignored'
+        },
+        {
+            name: 'a default that is a sub-topic',
+            warning: 'default "inner" of topic "beta" is not a command in it; ignored'
+        }
+    ])('$name is a warning', async ({ warning }) => {
+        const registry = await discover(TOPIC_CLASH_FIXTURE_DIR);
+
+        expect(registry.warnings).toContain(warning);
+    });
+
+    test('only the claimed aliases are on the entry, and a refused default is not', async () => {
+        const registry = await discover(TOPIC_CLASH_FIXTURE_DIR);
+
+        expect(registry.topics.get('alpha')).toEqual({
+            id: 'alpha',
+            description: '',
+            aliases: ['x']
+        });
+    });
+
+    test('topics keep the order the walk registered them in, sub-topics first', async () => {
+        const registry = await discover(TOPIC_CLASH_FIXTURE_DIR);
+
+        expect([...registry.topics.keys()]).toEqual(['alpha', 'beta inner', 'beta']);
+    });
+
+    test.each([
+        {
+            name: 'a topic file that throws',
+            warning: `${path.join('throws', '_topic.js')} failed to load and was skipped: this topic cannot load`
+        },
+        {
+            name: 'a topic file without defineTopic',
+            warning: `${path.join('plain', '_topic.js')} is not a topic (default export must come from defineTopic); skipped`
+        }
+    ])('$name is a warning', async ({ warning }) => {
+        const registry = await discover(TOPIC_BROKEN_FIXTURE_DIR);
+
+        expect(registry.warnings).toContain(warning);
+    });
+
+    test('a topic with a broken file still exists, with nothing from it', async () => {
+        const registry = await discover(TOPIC_BROKEN_FIXTURE_DIR);
+
+        expect(registry.topics.get('plain')).toEqual({ id: 'plain', description: '' });
     });
 });

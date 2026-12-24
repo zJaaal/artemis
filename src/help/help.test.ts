@@ -4,7 +4,7 @@ import { EXIT_CODE } from '../constants.js';
 import type { Manifest } from '../models.js';
 import { BUILTINS, INIT_USAGE_LINE, STATE_USAGE_LINE } from '../cli/constants.js';
 import { discover } from '../discover/discover.js';
-import { COMMANDS_FIXTURE_DIR } from '../test/constants.js';
+import { COMMANDS_FIXTURE_DIR, TOPIC_DEFAULTS_FIXTURE_DIR } from '../test/constants.js';
 import { art, envelope } from '../test/art.js';
 import { defineCommand } from '../define/define.js';
 import {
@@ -537,5 +537,32 @@ describe('usage: the one string of a command', () => {
         expect(usage(entryOf({ ...base, args, flags }))).toBe(
             'db prune [target] [--older-than <value>] [--all]'
         );
+    });
+});
+
+describe('help: topic aliases and defaults', () => {
+    const topics = { commandsDir: TOPIC_DEFAULTS_FIXTURE_DIR };
+
+    test('topic help names the aliases and the default directly under the title', async () => {
+        expect((await art(['help', 'db'], topics)).out).toContain(
+            'db  The database\nAliases  data\nDefault  db status\n\n'
+        );
+    });
+
+    test('a topic entry of the manifest carries its aliases and default', async () => {
+        const result = await art(['help', 'db', '--json'], topics);
+
+        expect((envelope(result).result as Manifest).topics).toContainEqual({
+            id: 'db',
+            description: 'The database',
+            aliases: ['data'],
+            default: 'db status'
+        });
+    });
+
+    test('no topic entry of a project that uses neither has aliases or a default', async () => {
+        const topicKeys = (await manifestOf('help')).topics.flatMap((topic) => Object.keys(topic));
+
+        expect(topicKeys.filter((key) => key === 'aliases' || key === 'default')).toEqual([]);
     });
 });

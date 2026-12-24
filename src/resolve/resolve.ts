@@ -5,6 +5,7 @@ import {
     HELP_WORD,
     ID_SEPARATOR,
     GLOBAL_FLAG_TOKENS,
+    HELP_FLAGS,
     LOG_FLAG,
     LOG_FLAG_PREFIX,
     SUGGEST_LENGTH_DIVISOR,
@@ -12,9 +13,15 @@ import {
     TERMINATOR
 } from '../constants.js';
 import { isFlagToken } from '../utils/flag-token.js';
+import { beforeTerminator } from '../utils/terminator.js';
 import type {
+    CallResolution,
     CommandEntry,
+    ExpandTopicAliasFn,
     FindCommandFn,
+    LeadingFlags,
+    ResolveCallFn,
+    TopicCall,
     IsGlobalFlagTokenFn,
     Registry,
     ResolveFn,
@@ -58,6 +65,7 @@ export const suggest: SuggestFn = (registry, name, extraNames = []) => {
         ...registry.commands.keys(),
         ...registry.topics.keys(),
         ...registry.aliases.keys(),
+        ...registry.topicAliases.keys(),
         ...extraNames
     ];
 
@@ -73,6 +81,28 @@ export const findCommand: FindCommandFn = (registry, id) => {
     const aliased = registry.aliases.get(id);
 
     return registry.commands.get(id) ?? (aliased ? registry.commands.get(aliased) : undefined);
+};
+
+/** The id of the command or sub-topic directly in a topic that a word is a likely typo of. */
+function closeChild(registry: Registry, topicId: string, word: string): string | undefined {
+    const prefix = `${topicId}${ID_SEPARATOR}`;
+
+    const [best] = [...registry.commands.keys(), ...registry.topics.keys()]
+        .filter((id) => id.startsWith(prefix))
+        .map((id) => ({ id, child: id.slice(prefix.length) }))
+        .filter(({ child }) => !child.includes(ID_SEPARATOR))
+        .map(({ id, child }) => ({ id, score: editDistance(word, child) }))
+        .sort((a, b) => a.score - b.score);
+
+    return best && best.score <= maxSuggestDistance(word) ? best.id : undefined;
+}
+
+/** The words of a topic id in place of a topic alias typed first: `exp list` is `experiments list`. */
+export const expandTopicAlias: ExpandTopicAliasFn = (registry, tokens) => {
+    const [first, ...others] = tokens;
+    const topicId = first === undefined ? undefined : registry.topicAliases.get(first);
+
+    return topicId === undefined ? [...tokens] : [...topicId.split(ID_SEPARATOR), ...others];
 };
 
 /** The words that can name a command: everything before the first flag. */
@@ -122,11 +152,33 @@ function matchLongest(
     return undefined;
 }
 
+/** The words of a command line with `a:b` split and a topic alias typed first expanded. */
+function tokensOf(registry: Registry, argv: readonly string[]): string[] {
+    const [first = '', ...others] = argv;
+
+    const split = first.includes(ALIAS_SEPARATOR)
+        ? [...first.split(ALIAS_SEPARATOR), ...others]
+        : [...argv];
+
+    return expandTopicAlias(registry, split);
+}
+
+/** The topic the words of a command line stop at, and what follows it. Ask only about a line that names no command. */
+function findTopicCall(registry: Registry, argv: readonly string[]): TopicCall | undefined {
+    const tokens = tokensOf(registry, argv);
+    const words = leadingWords(tokens);
+    const prefixes = words.map((_, index) => words.slice(0, index + 1).join(ID_SEPARATOR));
+    const length = prefixes.findLastIndex((id) => registry.topics.has(id)) + 1;
+    const topic = registry.topics.get(prefixes[length - 1] ?? '');
+
+    return topic && { topic, rest: tokens.slice(length) };
+}
+
 /**
  * Works out which command (or topic) the command line names. Words are matched greedily, so
  * `uve config set http://x` is the command `uve config set` with `http://x` left as its argument.
- * `uve:config:set` and declared aliases are accepted as well, and a topic followed by `help` (`uve help`)
- * shows that topic.
+ * `uve:config:set`, declared command aliases and topic aliases are accepted as well, and a topic
+ * followed by `help` (`uve help`) shows that topic. A topic default is not applied here.
  */
 export const resolve: ResolveFn = (registry, argv) => {
     const [first, ...others] = argv;
@@ -141,9 +193,7 @@ export const resolve: ResolveFn = (registry, argv) => {
         return { kind: 'command', entry: aliased, rest: others };
     }
 
-    const tokens = first.includes(ALIAS_SEPARATOR)
-        ? [...first.split(ALIAS_SEPARATOR), ...others]
-        : [...argv];
+    const tokens = tokensOf(registry, argv);
 
     const words = leadingWords(tokens);
 
@@ -191,3 +241,62 @@ export const findStrayLeading = (leading: readonly string[]): string | undefined
 /** Whether `--log` was typed (with a value attached or not) among these tokens. */
 export const hasLogFlag = (tokens: readonly string[]): boolean =>
     tokens.some((token) => token === LOG_FLAG || token.startsWith(LOG_FLAG_PREFIX));
+
+/** Whether what follows a topic asks for its help: `help` as the only word, or a help flag and no words. */
+function asksTopicHelp(tokens: readonly string[], words: readonly string[]): boolean {
+    const typed = words.filter((token) => !isGlobalFlagToken(token));
+    const [only, ...more] = typed;
+
+    if (only === HELP_WORD && !more.length) {
+        return true;
+    }
+
+    const flags = beforeTerminator(tokens);
+
+    return HELP_FLAGS.some((flag) => flags.includes(flag)) && typed.every(isFlagToken);
+}
+
+/** The typo of a command or sub-topic that the first word after a topic is, if it is one. */
+function typoOf(
+    registry: Registry,
+    topicId: string,
+    after: LeadingFlags
+): CallResolution | undefined {
+    const [word] = after.rest;
+
+    // The value of a command's own flag cannot be told apart from a word, so then nothing is guarded
+    if (word === undefined || isFlagToken(word) || findStrayLeading(after.leading)) {
+        return undefined;
+    }
+
+    const suggestion = closeChild(registry, topicId, word);
+
+    return suggestion === undefined
+        ? undefined
+        : { kind: 'typo', name: `${topicId}${ID_SEPARATOR}${word}`, suggestion };
+}
+
+/**
+ * What a typed call runs. It is `resolve`, except at a topic with a default: the topic's help when
+ * that is asked for, a typo when the first word after the topic is close to something in it, and
+ * otherwise the default command with everything that followed the topic. `leading` are the flags
+ * typed before the command name and `rest` everything from the name on.
+ */
+export const resolveCall: ResolveCallFn = (registry, { leading, rest }) => {
+    const target = resolve(registry, rest);
+    const call = target.kind === 'command' ? undefined : findTopicCall(registry, rest);
+    const entry = registry.commands.get(call?.topic.default ?? '');
+
+    if (call === undefined || entry === undefined) {
+        return target;
+    }
+
+    // Global flags go anywhere, so the first word after the topic can follow some
+    const after = splitLeadingFlags(call.rest);
+
+    if (asksTopicHelp([...leading, ...call.rest], after.rest)) {
+        return target;
+    }
+
+    return typoOf(registry, call.topic.id, after) ?? { kind: 'command', entry, rest: call.rest };
+};

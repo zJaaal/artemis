@@ -16,6 +16,7 @@ import {
     DESTRUCTIVE_NOTE,
     DRY_RUN_NOTE,
     ID_SEPARATOR,
+    NEWLINE,
     NOTE_SEPARATOR,
     SECTION_SEPARATOR,
     STYLE_CODES,
@@ -58,6 +59,7 @@ import type {
     StyleFn,
     Style,
     TableRow,
+    TopicEntry,
     TopicHelpFn,
     UsageFn
 } from '../models.js';
@@ -235,11 +237,17 @@ export const rootHelp: RootHelpFn = (bin, registry, style, builtins) =>
         style.dim(`Run "${bin} <topic>" to list a topic, or "${bin} <command> --help" for details.`)
     ].join(SECTION_SEPARATOR);
 
+/** The title of a topic's help, with its aliases and default directly under it when it has them. */
+function topicTitle({ id, description, aliases, default: command }: TopicEntry, style: Style) {
+    return [
+        `${style.bold(id)}${description ? `  ${description}` : ''}`,
+        ...(aliases ? [`${style.bold('Aliases')}  ${aliases.join(', ')}`] : []),
+        ...(command ? [`${style.bold('Default')}  ${command}`] : [])
+    ].join(NEWLINE);
+}
+
 export const topicHelp: TopicHelpFn = (_bin, registry, topic, style) =>
-    [
-        `${style.bold(topic.id)}${topic.description ? `  ${topic.description}` : ''}`,
-        listing(registry, topic.id, style)
-    ].join(SECTION_SEPARATOR);
+    [topicTitle(topic, style), listing(registry, topic.id, style)].join(SECTION_SEPARATOR);
 
 /** The help of one word: its description, usage, arguments, flags, aliases and examples. */
 function subjectHelp(bin: string, subject: HelpSubject, style: Style): string {

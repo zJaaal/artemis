@@ -75,6 +75,10 @@ export const RESERVED_SHORTS: readonly string[] = Object.values(GLOBAL_FLAGS).fl
 );
 
 export const HELP_WORD = 'help';
+/** The two spellings of the help flag. */
+export const HELP_FLAGS: readonly string[] = ['--help', '-h'];
+/** A topic alias or default: one word with no ":" that does not start with "-", "_" or ".". */
+export const TOPIC_WORD_PATTERN = /^[^-_.\s:][^\s:]*$/;
 
 /** Ends the flags: everything after it is a plain argument. */
 export const TERMINATOR = '--';

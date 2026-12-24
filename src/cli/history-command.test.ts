@@ -170,6 +170,23 @@ describe('art history: the filter', () => {
         ).toEqual(['greet']);
     });
 
+    test('a topic alias filters to the command it names', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(
+            path.join(root, 'commands', 'db', '_topic.js'),
+            "import { defineTopic } from '@zjaaal/artemis';\nexport default defineTopic({ aliases: ['data'] });\n"
+        );
+
+        writeTrail(root, [line({ command: 'greet' }), line({ command: 'db reset' })]);
+
+        expect(
+            entriesOf((await art(['history', 'data', 'reset', '--json'], root)).out).map(
+                (e) => e.command
+            )
+        ).toEqual(['db reset']);
+    });
+
     test('an id that no longer exists still matches exactly', async () => {
         const root = newProject();
 

@@ -80,6 +80,7 @@ import {
     findStrayLeading,
     hasLogFlag,
     resolve,
+    resolveCall,
     splitLeadingFlags,
     suggest
 } from '../resolve/resolve.js';
@@ -589,7 +590,13 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         return EXIT_CODE.OK;
     }
 
-    const target = resolve(session.registry, rest);
+    const target = resolveCall(session.registry, { leading, rest });
+
+    if (target.kind === 'typo') {
+        throw new UsageError(`Unknown command "${target.name}".`, {
+            hint: `Did you mean "${target.suggestion}"?`
+        });
+    }
 
     if (target.kind === 'unknown') {
         throw unknownCommand(session, target.name);
