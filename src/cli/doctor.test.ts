@@ -26,6 +26,30 @@ const healthy = (): DoctorFacts => ({
 const checkOf = (checks: DoctorCheck[], id: DoctorCheckId): DoctorCheck | undefined =>
     checks.find((check) => check.id === id);
 
+// Written out on purpose: scripts read these strings from `art doctor --json`
+describe('the public values of art doctor --json', () => {
+    test('the check ids are these', () => {
+        expect(Object.values(DOCTOR_CHECK)).toEqual([
+            'version',
+            'range',
+            'installed',
+            'project',
+            'module',
+            'commands',
+            'words',
+            'state',
+            'history',
+            'history-failing',
+            'history-previewed',
+            'history-stale'
+        ]);
+    });
+
+    test('the statuses are these', () => {
+        expect(Object.values(DOCTOR_STATUS)).toEqual(['ok', 'warn', 'fail']);
+    });
+});
+
 describe('runDoctor: a healthy project', () => {
     test('reports every check, in order', () => {
         expect(runDoctor(healthy()).map((check) => check.id)).toEqual([
@@ -56,7 +80,7 @@ describe('runDoctor: a healthy project', () => {
     });
 
     test('names the version that runs', () => {
-        expect(checkOf(runDoctor(healthy()), 'version')?.message).toMatch(/1\.4\.0/);
+        expect(checkOf(runDoctor(healthy()), DOCTOR_CHECK.VERSION)?.message).toMatch(/1\.4\.0/);
     });
 });
 

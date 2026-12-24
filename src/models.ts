@@ -245,8 +245,9 @@ export type AskFn = (
     signal: AbortSignal
 ) => Promise<unknown>;
 
-/** What came of a question: the answer, or the user gave up (Ctrl+C). */
 export type PromptOutcomeKind = (typeof PROMPT_OUTCOME)[keyof typeof PROMPT_OUTCOME];
+
+/** What came of a question: the answer, or the user gave up (Ctrl+C). */
 export type PromptOutcome =
     | { kind: typeof PROMPT_OUTCOME.ANSWERED; answer: unknown }
     | { kind: typeof PROMPT_OUTCOME.CANCELLED };
@@ -867,8 +868,9 @@ export type Version = readonly [major: number, minor: number, patch: number];
 /** Whether a version is inside a range, or the range is a form the checker does not understand. */
 export type RangeVerdict = (typeof RANGE_VERDICT)[keyof typeof RANGE_VERDICT];
 
-/** One bound a version has to meet: `>= 1.2.3`, `< 2.0.0`, `= 1.2.3`. */
 export type RangeOperator = (typeof RANGE_OPERATOR)[keyof typeof RANGE_OPERATOR];
+
+/** One bound a version has to meet: `>= 1.2.3`, `< 2.0.0`, `= 1.2.3`. */
 export type Bound = {
     op: Exclude<RangeOperator, typeof RANGE_OPERATOR.CARET | typeof RANGE_OPERATOR.TILDE>;
     version: Version;
@@ -1662,9 +1664,9 @@ export type StateInput = {
     existing: readonly string[];
 };
 
-/** What to do. `ask` says a reset needs the person to confirm first. */
 export type StatePlanKind = (typeof STATE_PLAN)[keyof typeof STATE_PLAN];
 
+/** What to do. `ask` says a reset needs the person to confirm first. */
 export type StatePlan =
     | { kind: typeof STATE_PLAN.LIST }
     | { kind: typeof STATE_PLAN.SHOW; name: string }
