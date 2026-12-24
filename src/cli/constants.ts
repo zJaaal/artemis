@@ -121,11 +121,11 @@ export const HISTORY_WORD = 'history';
 export const HISTORY_MIN_LIMIT = 1;
 /** What `--limit` takes: a whole number, 1 or more. */
 export const POSITIVE_INTEGER = /^[1-9]\d*$/;
-export const HISTORY_USAGE_LINE = `${HISTORY_WORD} [command words]... [--limit <n>] [--json] [--quiet]`;
+export const HISTORY_USAGE_LINE = `${HISTORY_WORD} [command words]... [--limit <n>] [--by <actor>] [--session <id>] [--all] [--json] [--quiet]`;
 export const HISTORY_DEFAULT_LIMIT = 20;
 export const HISTORY_HELP = `Usage: ${HISTORY_USAGE_LINE}
 
-Shows the runs of project commands that the audit trail recorded, the newest first: when, which command, whether it was a dry run or its exit code, and its arguments. The command words filter to one command (its id, or an alias); --limit says how many to show (default ${HISTORY_DEFAULT_LIMIT}).
+Shows the runs of project commands that the audit trail recorded, the newest first by the time each started: when, which command, who ran it when that is known (with ? when guessed), whether it was a dry run or its exit code, and its arguments. Commands run through ctx.invoke are hidden and counted on their caller, as (2 invoked); --all shows them indented under it. The command words filter to one command (its id, or an alias) and list all its runs; --by and --session keep one actor or session; --limit says how many to show (default ${HISTORY_DEFAULT_LIMIT}).
 
 The trail is audit.jsonl in the state folder ("artemis".stateDir in package.json, default "state"), and "artemis": { "audit": false } turns it off.`;
 
@@ -134,7 +134,10 @@ export const HISTORY_FLAGS = {
     help: '--help',
     helpShort: '-h',
     quiet: '--quiet',
-    limit: '--limit'
+    limit: '--limit',
+    by: '--by',
+    session: '--session',
+    all: '--all'
 } as const;
 
 export const HISTORY_SHADOW_WARNING =
@@ -142,7 +145,20 @@ export const HISTORY_SHADOW_WARNING =
 export const HISTORY_LIMIT_HINT = `Give --limit a whole number of runs, ${HISTORY_MIN_LIMIT} or more: history --limit 5`;
 export const NOTHING_RECORDED = 'Nothing recorded yet.';
 export const HISTORY_DRY_RUN_TEXT = 'dry run';
+export const HISTORY_EXIT_LABEL = 'exit';
+/** What follows the name of a guessed actor. */
+export const HISTORY_GUESSED_MARK = '?';
+/** Between the fields of a run as text. */
+export const HISTORY_COLUMN_SEPARATOR = '  ';
 export const HISTORY_LIMIT_PREFIX = `${HISTORY_FLAGS.limit}=`;
+export const HISTORY_BY_HINT = `Give ${HISTORY_FLAGS.by} the name of an actor, as the trail shows it: ${HISTORY_WORD} ${HISTORY_FLAGS.by} claude-code`;
+export const HISTORY_BY_PREFIX = `${HISTORY_FLAGS.by}=`;
+export const HISTORY_SESSION_HINT = `Give ${HISTORY_FLAGS.session} the id of a session, as ${HISTORY_WORD} --json shows it: ${HISTORY_WORD} ${HISTORY_FLAGS.session} 1a2b3c4d`;
+export const HISTORY_SESSION_PREFIX = `${HISTORY_FLAGS.session}=`;
+/** How far text indents a run per level under its caller. */
+export const HISTORY_INDENT = '  ';
+/** What follows the number of commands a run invoked. */
+export const HISTORY_INVOKED_LABEL = 'invoked';
 
 /** `new` writes the file of a new command, so an agent need not remember the layout. */
 export const NEW_WORD = 'new';
@@ -258,6 +274,12 @@ export const BUILTINS: readonly Builtin[] = [
             limit: {
                 type: FLAG_TYPE.STRING,
                 description: `How many runs to show (default ${HISTORY_DEFAULT_LIMIT})`
+            },
+            by: { type: FLAG_TYPE.STRING, description: 'Only the runs of this actor' },
+            session: { type: FLAG_TYPE.STRING, description: 'Only the runs of this session' },
+            all: {
+                type: FLAG_TYPE.BOOLEAN,
+                description: 'Show the invoked commands under their callers'
             }
         },
         examples: [HISTORY_WORD, `${HISTORY_WORD} db reset`, `${HISTORY_WORD} --limit 5 --json`]

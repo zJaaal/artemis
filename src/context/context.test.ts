@@ -49,7 +49,7 @@ const setUp = (overrides: Partial<ContextParts> = {}) => {
         style,
         registry,
         invoke: () => Promise.resolve(undefined),
-        plan: [],
+        addStep: () => undefined,
         bin: 'art',
         next: [],
         exec: () => Promise.reject<never>(new Error('not used here')),
@@ -235,5 +235,29 @@ describe('ctx.next: what it refuses', () => {
         const { ctx } = setUp();
 
         expect(() => ctx.next(line as string)).toThrow(TypeError);
+    });
+});
+
+describe('ctx.plan', () => {
+    test('adds the step under --dry-run', () => {
+        const steps: string[] = [];
+
+        const { ctx } = setUp({
+            global: { ...quietFlags, dryRun: true },
+            addStep: (step) => steps.push(step)
+        });
+
+        ctx.plan('remove the folder');
+
+        expect(steps).toEqual(['remove the folder']);
+    });
+
+    test('adds nothing without --dry-run', () => {
+        const steps: string[] = [];
+        const { ctx } = setUp({ addStep: (step) => steps.push(step) });
+
+        ctx.plan('remove the folder');
+
+        expect(steps).toEqual([]);
     });
 });

@@ -156,7 +156,7 @@ export const createContext: CreateContextFn = ({
     style,
     registry,
     invoke,
-    plan,
+    addStep,
     bin,
     next,
     exec,
@@ -189,7 +189,7 @@ export const createContext: CreateContextFn = ({
     dryRun: global.dryRun,
     plan: (step) => {
         if (global.dryRun) {
-            plan.push(step);
+            addStep(step);
         }
     },
     next: (...lines) => collectNext(bin, next, lines),

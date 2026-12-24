@@ -8,7 +8,7 @@ import { CommandError, UsageError } from '../errors/errors.js';
 import { foreignCommandError } from '../test/foreign-error.js';
 import { createStyle } from '../help/help.js';
 import { createSink } from '../test/sink.js';
-import { reportError } from './report.js';
+import { exitCodeOf, reportError } from './report.js';
 import { art, envelope } from '../test/art.js';
 import { BUGS_FIXTURE_DIR } from '../test/constants.js';
 import { createTempFolders } from '../test/temp.js';
@@ -248,5 +248,23 @@ describe('run: where a bug happened', () => {
 
         // The stack itself names the file by its whole path; `at` would name it relative
         expect(result.err).not.toMatch(/(^|\s)bugs\/broken\.js:12:5/);
+    });
+});
+
+describe('exitCodeOf', () => {
+    test('a CommandError is a failure', () => {
+        expect(exitCodeOf(new CommandError('no'))).toBe(EXIT_CODE.FAILED);
+    });
+
+    test('a UsageError is a wrong command line', () => {
+        expect(exitCodeOf(new UsageError('no'))).toBe(EXIT_CODE.USAGE);
+    });
+
+    test('a bug is a failure', () => {
+        expect(exitCodeOf(new TypeError('no'))).toBe(EXIT_CODE.FAILED);
+    });
+
+    test('a CommandError of another copy of Artemis keeps its code', () => {
+        expect(exitCodeOf(foreignCommandError('no'))).toBe(EXIT_CODE.FAILED);
     });
 });

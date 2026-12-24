@@ -205,12 +205,15 @@ async run({ ctx }) {
 
 ### `art history`: what ran
 
-`history` is a word of the shipped `art`, like `state`. Every run of a project command through the shipped `art` appends one line to `audit.jsonl` in the state folder, after the result is printed:
+`history` is a word of the shipped `art`, like `state`. Every run of a project command through the shipped `art` appends one line to `audit.jsonl` in the state folder, after the result is printed, and every command it runs through `ctx.invoke` appends one of its own when it ends:
 
 ```jsonc
 {
     "time": "2026-11-13T10:02:11.391Z",
     "command": "db reset",
+    "by": "claude-code",
+    "byGuessed": true,
+    "session": "4f0c2b7a",
     "argv": [],
     "ran": true,
     "dryRun": false,
@@ -218,17 +221,113 @@ async run({ ctx }) {
     "exitCode": 0,
     "ms": 1840,
     "plan": ["delete .data/db.json"],
-    "error": "..."
+    "error": "...",
+    "parent": "9d31e0aa"
 }
 ```
 
-`command` is the id (also when an alias was typed), `argv` is what followed it without the global flags, `ran` is `false` for a usage error and for a refused or declined confirmation, `plan` is there on a dry run and `error` on a failure. `--help`, `help`, topics, built-in words and unknown commands are not recorded (a call that reaches a topic's default is recorded as that command), and neither is a command run through `ctx.invoke` (it is part of its caller's line). A failed write warns once on stderr (`--quiet` hides it) and never changes the exit code or the envelope. Past 1 MB the file is renamed to `audit.1.jsonl` (replacing an older one) and a new one starts. `"artemis": { "audit": false }` turns it off, and a tool published with `cli({ root })` does not write one. `art init` adds `/<stateDir>/audit*.jsonl` to `.gitignore`.
+`command` is the id (also when an alias was typed), `argv` is what followed it without the global flags, `ran` is `false` for a usage error and for a refused or declined confirmation, `plan` is there on a dry run and `error` on a failure. `--help`, `help`, topics, built-in words and unknown commands are not recorded (a call that reaches a topic's default is recorded as that command). A command run through `ctx.invoke` is recorded once it starts, a refused confirmation and a dry run included, with its caller's `id` as its `parent`; one that fails before that (unknown id, bad arguments) has no line, and its caller's line has the error. `id` is on a line only when it invoked something. `time` is when the command started. A failed write warns once per run on stderr (`--quiet` hides it) and never changes the exit code or the envelope. Past 1 MB the file is renamed to `audit.1.jsonl` (replacing an older one) and a new one starts. `"artemis": { "audit": false }` turns it off, and a tool published with `cli({ root })` does not write one. `art init` adds `/<stateDir>/audit*.jsonl` to `.gitignore`.
 
 ```console
 $ art history                     # the 20 newest runs: time, command, dry run or exit code, arguments
 $ art history db reset --limit 5  # the runs of one command (its id or an alias, a topic alias first too), at most 5
+$ art history --all               # also the invoked commands, indented under their callers
+$ art history --by claude-code    # the runs of one actor, guessed or declared
+$ art history --session 4f0c2b7a  # the runs of one session
 $ art history --json              # { entries, skipped }: the lines as written, and how many could not be read
 ```
+
+Runs are listed newest first by the time each started, and a line names who ran it after the command (`db reset  claude-code?  exit 1`; the `?` marks a guess, and the session is only in `--json`). By default a command invoked by another is hidden, and its caller ends with how many it invoked, `(2 invoked)`. `--all` shows them under it, oldest first, and `--limit` counts the top-level runs, each with all its children. A line whose caller's line is not in the file (killed, still running, rotated away) is listed like a top-level one. Command words list every run of that command, invoked or not, flat, and `--all` changes nothing there.
+
+#### Who ran it
+
+`by` comes from the environment, and the first rule that matches wins:
+
+| Variable                                                       | `by`                                                                                           |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ARTEMIS_ACTOR`                                                | its value (declared: no `byGuessed`), trimmed and cut at 64 characters                         |
+| `AI_AGENT`                                                     | the agent its value names (`claude-code_2-1-325_agent` is `claude-code`, `devin@1` is `devin`) |
+| `AGENT`                                                        | the same, only for an agent named in the rows below                                            |
+| `CLAUDE_CODE_IS_COWORK`                                        | `claude-cowork`                                                                                |
+| `AMP_CURRENT_THREAD_ID`                                        | `amp`                                                                                          |
+| `QWEN_CODE=1`                                                  | `qwen-code`                                                                                    |
+| `KILO=1`                                                       | `kilo`                                                                                         |
+| `CLAUDECODE=1`                                                 | `claude-code`                                                                                  |
+| `GEMINI_CLI=1`                                                 | `gemini-cli`                                                                                   |
+| `CODEX_THREAD_ID`, `CODEX_CI`, `CODEX_SANDBOX`                 | `codex`                                                                                        |
+| `CURSOR_AGENT`, `CURSOR_EXTENSION_HOST_ROLE=agent-exec`        | `cursor`                                                                                       |
+| `COPILOT_CLI=1`, `COPILOT_AGENT=1`, `COPILOT_AGENT_SESSION_ID` | `github-copilot`                                                                               |
+| `OPENCODE=1`                                                   | `opencode`                                                                                     |
+| `GOOSE_TERMINAL=1`                                             | `goose`                                                                                        |
+| `AUGMENT_AGENT`                                                | `augment`                                                                                      |
+| `CLINE_ACTIVE=true`                                            | `cline`                                                                                        |
+| `ROO_ACTIVE=true`                                              | `roo`                                                                                          |
+| `ANTIGRAVITY_AGENT`                                            | `antigravity`                                                                                  |
+| `CRUSH=1`                                                      | `crush`                                                                                        |
+| `PI_CODING_AGENT=true`                                         | `pi`                                                                                           |
+| `TRAE_AI_SHELL_ID`                                             | `trae`                                                                                         |
+| `JUNIE_DATA`                                                   | `junie`                                                                                        |
+| `GITHUB_ACTIONS=true`                                          | `github-actions`                                                                               |
+| `CI`, other than `false` or `0`                                | `ci`                                                                                           |
+
+A variable shown without a value counts when it is set and not `0`, `false`, `no` or `off`. Everything but `ARTEMIS_ACTOR` is a guess (`byGuessed: true`). The label changes nothing else: a detected agent never implies `--yes`, never skips a confirmation and never changes output. It is not proof either, since anything that runs as you can set the variable or edit the file.
+
+`session` is `ARTEMIS_SESSION` (trimmed, cut at 64 characters), or else the variable of the agent found: `CLAUDE_CODE_SESSION_ID` (claude-code), `CODEX_THREAD_ID` (codex), `AMP_CURRENT_THREAD_ID` (amp), `COPILOT_AGENT_SESSION_ID` (github-copilot) or `OPENCODE_SESSION_ID` (opencode). A declared session needs no actor: the line then has `session` and no `by`.
+
+##### Naming your agents
+
+Claude Code, in `.claude/settings.json` (it applies to every command the session runs):
+
+```json
+{ "env": { "ARTEMIS_ACTOR": "reviewer" } }
+```
+
+Any harness, from the shell:
+
+```sh
+ARTEMIS_ACTOR=builder codex                     # this one start
+export ARTEMIS_ACTOR=builder; codex             # or every start from this shell
+```
+
+GitHub Actions, on the job:
+
+```yaml
+env:
+    ARTEMIS_ACTOR: nightly-cleanup
+```
+
+An orchestrator sets both variables in each worker's environment when it starts it, one name per worker:
+
+```sh
+ARTEMIS_ACTOR=worker-tests ARTEMIS_SESSION=task-42 codex
+```
+
+Without `ARTEMIS_ACTOR`, common agents are still guessed.
+
+#### What the trail keeps
+
+**Your data stays on your machine.** The audit trail is a local file, and it keeps every run exactly as it was typed, arguments included, so mind personal data and secrets in arguments. Artemis collects nothing and sends nothing anywhere.
+
+The file is `audit.jsonl` in the state folder (`"artemis": { "stateDir" }`, default `state`), one JSON object per line:
+
+| Field                        | What it holds                                                    |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `time`                       | when the command started (ISO, UTC)                              |
+| `command`                    | the command id                                                   |
+| `by`, `byGuessed`, `session` | who ran it, whether that is a guess, and the session, when known |
+| `argv`                       | the arguments and flags as typed, without the global flags       |
+| `ran`                        | `false` for a usage error or a refused confirmation              |
+| `dryRun`, `yes`              | whether `--dry-run` and `--yes` applied                          |
+| `exitCode`, `ms`             | how it ended and how long it took                                |
+| `plan`                       | the steps of a dry run                                           |
+| `error`                      | the message of a failure                                         |
+| `id`, `parent`               | the links between a command and what it invoked                  |
+
+- It stays on the machine: Artemis sends nothing anywhere.
+- Arguments are stored as typed, so they can hold personal data or secrets. Nothing is redacted: pass secrets through the environment or a prompt, not as arguments, and set `"audit": false` in a project that handles sensitive data.
+- `plan` steps and `error` messages are the command author's text.
+- Of the environment, only the variables named above are read.
+- The file rotates at 1 MB, and deleting it is safe.
 
 With no audit file it says "Nothing recorded yet." (`entries: []` under `--json`). `art state` does not list the audit files, and `--dry-run` and `--log` are refused (exit `2`).
 
@@ -256,4 +355,4 @@ $ art doctor                                  # check the install and the projec
 
 `art skill` fills a fixed template from the manifest: frontmatter with the bin and the package description (always a quoted YAML string), how to find and call a command, a short "Writing a command" section that sends an agent to `help --authoring`, the destructive commands (with `--dry-run` where marked; the first 20, then "and N more") and up to ten examples. It has no usage line, argument or flag, and points at `help <command> --json` for those, so it never goes stale. It never overwrites a file without asking: in a terminal it asks, and otherwise it needs `--yes`.
 
-`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.
+`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs, invoked ones included, all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.

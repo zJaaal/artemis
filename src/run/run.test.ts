@@ -302,3 +302,21 @@ describe('run: the global flags --dry-run, --quiet and --log', () => {
         expect((await art(['help', '--log', 'x.log'])).code).toBe(EXIT_CODE.USAGE);
     });
 });
+
+describe('run without an audit file', () => {
+    test('never asks for a run id', async () => {
+        const asked: string[] = [];
+
+        await art(['calls-hello', '--json'], {
+            audit: {
+                newRunId: () => {
+                    asked.push('id');
+
+                    return 'aaaaaaaa';
+                }
+            }
+        });
+
+        expect(asked).toEqual([]);
+    });
+});
