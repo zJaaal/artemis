@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
     COMMAND_EXTENSION,
     DOUBLE_QUOTE,
-    HELP_WORD,
     RESERVED_FLAGS,
     TERMINATOR,
     FLAG_TYPE
@@ -36,7 +35,7 @@ import {
     NEW_WORD_PATTERN,
     NEW_WORK_COMMENT,
     SINGLE_QUOTE,
-    WORD_NAMES
+    BINARY_WORDS
 } from './constants.js';
 
 // Pure: the words after `new`, what they mean, where the file goes and what it holds.
@@ -204,7 +203,7 @@ function wordsProblem(words: readonly string[]): UsageError | undefined {
         );
     }
 
-    return [HELP_WORD, ...WORD_NAMES].includes(first)
+    return BINARY_WORDS.includes(first)
         ? usageError(
               `"${first}" is a word of this binary, so it cannot start a command`,
               `A command called "${first}" would be hidden by that word. Pick another first word.`

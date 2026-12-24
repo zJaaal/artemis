@@ -547,8 +547,44 @@ export const AGENTS_IMPORT = /^@AGENTS\.md\b/m;
 export const NEW_AGENTS_TITLE = '# AGENTS.md';
 /** The most bytes the pointer may take with the default bin. */
 export const INIT_POINTER_MAX_BYTES = 400;
+/** How the pointer of every version starts; with `POINTER_MARKER` it is how the listing finds it. */
+export const POINTER_LEAD = "This project's commands run through";
 export const CRLF_EOL = '\r\n';
 export const LF_EOL = '\n';
+
+// The command listing `art agents` writes into AGENTS.md and CLAUDE.md.
+
+/** A marker counts at the start of a line only. The start marker is found by this prefix, so its text can change. */
+export const LISTING_START = '<!-- art:commands';
+export const LISTING_END = '<!-- /art:commands -->';
+/** The start line always says `npx art agents`: a published tool has no `agents` word. */
+export const LISTING_START_LINE = `${LISTING_START} (written by art: run \`npx art agents\` to update it, edits inside are replaced) -->`;
+/** How the listing calls a binary. */
+export const LISTING_RUNNER = 'npx';
+/** The lead line, around the call of `help <command> --json`. */
+export const LISTING_LEAD_START = 'Call the one you need directly, with `--json`; ';
+export const LISTING_LEAD_END = ' gives one command in full.';
+export const CODE_SPAN = '`';
+/** Wraps a code span that holds a backtick; the spaces are stripped by Markdown. */
+export const CODE_SPAN_DOUBLE_OPEN = '`` ';
+export const CODE_SPAN_DOUBLE_CLOSE = ' ``';
+
+/** What the search for the block found. */
+export const LISTING_KIND = { NONE: 'none', COMPLETE: 'complete', BROKEN: 'broken' } as const;
+/** What happens to the block of a file. */
+export const LISTING_ACTION = {
+    WRITE: 'write',
+    UPDATE: 'update',
+    CURRENT: 'current',
+    BROKEN: 'broken',
+    SKIP: 'skip'
+} as const;
+/** Which of the placement rules a caller allows: replace; also after the pointer; also at the end. */
+export const PLACE_MODE = {
+    REPLACE_ONLY: 'replace-only',
+    PLACE: 'place',
+    APPEND: 'append'
+} as const;
 
 // ---------------------------------------------------------------------------------------------
 // Windows: starting `.cmd` and `.bat` files, and stopping a tree of processes

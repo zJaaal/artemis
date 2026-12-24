@@ -1,4 +1,4 @@
-import { FLAG_TYPE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
+import { FLAG_TYPE, DOCTOR_STATUS, DOCTOR_CHECK, HELP_WORD } from '../constants.js';
 import type { Builtin } from '../models.js';
 
 /** A word the shipped `art` handles itself, like `help`: it makes a folder a project. */
@@ -333,6 +333,17 @@ export const USAGE_PREFIX = 'Usage: ';
 
 /** Every word the shipped binary handles itself: a project command or topic with one of these names is hidden. */
 export const WORD_NAMES: readonly string[] = BUILTINS.map((builtin) => builtin.id);
+/** The first words the binary keeps for itself: `help` and its own words. */
+export const BINARY_WORDS: readonly string[] = [HELP_WORD, ...WORD_NAMES];
+
+/** The `listing` check of `doctor`, and what joins the sentences of more than one file. */
+export const LISTING_NOT_CHECKED = 'Not checked: the commands could not be read.';
+export const LISTING_NONE = 'No command listing.';
+export const LISTING_UP_TO_DATE = 'The command listing is up to date.';
+export const LISTING_UNREADABLE_FIX = 'Check that it is a file you can read.';
+export const LISTING_OUTDATED_FIX = 'Run art agents to update it.';
+export const SENTENCE_END = '.';
+export const SENTENCE_JOINER = '; ';
 
 /** How `doctor` lays out a check in text: the status label, the id padded to the longest, the fix under it. */
 export const DOCTOR_STATUS_LABEL = {

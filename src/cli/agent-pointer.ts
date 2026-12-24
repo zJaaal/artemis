@@ -7,6 +7,7 @@ import {
     GITIGNORE_FILE,
     LF_EOL,
     NEW_AGENTS_TITLE,
+    POINTER_LEAD,
     POINTER_MARKER,
     POSIX_SEPARATOR,
     INIT_STEP,
@@ -30,11 +31,11 @@ export const pointerText: PointerText = (bin) =>
     [
         '## Commands',
         '',
-        `This project's commands run through \`${bin}\`. Start with \`npx ${bin} ${POINTER_MARKER}\`, call one with \`--json\`, and pass \`--dry-run\` before \`--yes\` on a destructive one. To write a new one: \`npx ${bin} new <words> --description "..."\`, and \`npx ${bin} help --authoring\` has the rules.`
+        `${POINTER_LEAD} \`${bin}\`. Start with \`npx ${bin} ${POINTER_MARKER}\`, call one with \`--json\`, and pass \`--dry-run\` before \`--yes\` on a destructive one. To write a new one: \`npx ${bin} new <words> --description "..."\`, and \`npx ${bin} help --authoring\` has the rules.`
     ].join(LF_EOL);
 
 /** The line ending a file uses: CRLF when its first line ends with one. */
-const eolOf = (text: string): string => {
+export const eolOf = (text: string): string => {
     const [first = ''] = text.split(LF_EOL);
 
     return first.endsWith('\r') ? CRLF_EOL : LF_EOL;

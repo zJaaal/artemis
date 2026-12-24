@@ -124,8 +124,12 @@ const section = (title: string, body: string, style: Style): string =>
     `${style.bold(title)}\n${body}`;
 
 /** A description followed by its notes in parentheses, e.g. "Tags (repeatable; default: a)". */
-const withNotes = (description: string | undefined, notes: string[]): string =>
-    [description, notes.length ? `(${notes.join(NOTE_SEPARATOR)})` : ''].filter(Boolean).join(' ');
+export const withNotes = (
+    description: string | undefined,
+    notes: string[],
+    separator: string = NOTE_SEPARATOR
+): string =>
+    [description, notes.length ? `(${notes.join(separator)})` : ''].filter(Boolean).join(' ');
 
 function flagNotes(flag: FlagDefinition): string[] {
     const notes: string[] = [];
@@ -470,17 +474,18 @@ export const briefListing: BriefListingFn = (everything, topicId) => {
     return { brief, moreLabel: shown.moreLabel };
 };
 
+/** What an agent must not miss before it calls a command. */
+export const commandNotes = (command: BriefCommand): string[] => [
+    ...(command.destructive ? ['destructive'] : []),
+    ...(command.dryRun ? ['--dry-run'] : [])
+];
+
 /** One line per command: `id  description`, with what an agent must not miss in parentheses. */
 const briefRows = (commands: BriefCommand[]): TableRow[] =>
-    commands.map((command) => [
-        command.id,
-        withNotes(command.description, [
-            ...(command.destructive ? ['destructive'] : []),
-            ...(command.dryRun ? ['--dry-run'] : [])
-        ])
-    ]);
+    commands.map((command) => [command.id, withNotes(command.description, commandNotes(command))]);
 
-const topicRows = (topics: readonly BriefTopic[]): TableRow[] =>
+/** One row per topic: its id, and its description with the number of its commands. */
+export const topicRows = (topics: readonly BriefTopic[]): TableRow[] =>
     topics.map((topic) => [
         topic.id,
         withNotes(topic.description, [

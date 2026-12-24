@@ -23,7 +23,10 @@ import type {
     HIDDEN_BY,
     INIT_STEP,
     FILE_MODE,
-    STATE_PLAN
+    STATE_PLAN,
+    LISTING_KIND,
+    LISTING_ACTION,
+    PLACE_MODE
 } from './constants.js';
 import type { LockOptions } from './kits/store/models.js';
 import type { CommandError, UsageError } from './errors/errors.js';
@@ -1698,6 +1701,50 @@ export type PointerInput = {
 };
 
 export type PointerText = (bin: string) => string;
+
+// ---------------------------------------------------------------------------------------------
+// The command listing in AGENTS.md (`art agents`)
+// ---------------------------------------------------------------------------------------------
+
+export type ListingAction = (typeof LISTING_ACTION)[keyof typeof LISTING_ACTION];
+export type PlaceMode = (typeof PLACE_MODE)[keyof typeof PLACE_MODE];
+
+/** The block of a file: none, complete (from `start` to `end` of the text) or without an end marker. */
+export type ListingFound =
+    | { kind: typeof LISTING_KIND.NONE }
+    | { kind: typeof LISTING_KIND.COMPLETE; start: number; end: number; text: string }
+    | { kind: typeof LISTING_KIND.BROKEN };
+
+export type PlacedListing = { text: string; action: ListingAction };
+
+export type VisibleManifestFn = (everything: Manifest) => Manifest;
+export type FindListingFn = (text: string) => ListingFound;
+export type CommandListingFn = (listing: BriefListing) => string;
+export type ListingBlockFn = (everything: Manifest) => string;
+export type PlaceListingFn = (text: string, block: string, mode: PlaceMode) => PlacedListing;
+
+/** A file with a block, or one that cannot be read, as `doctor` found it. */
+export type ListingFileFact =
+    | { path: string; text: string }
+    | { path: string; noEnd: true }
+    | { path: string; problem: string };
+
+/** What the `listing` check of `doctor` decides from; `expected` is undefined when the commands could not be read. */
+export type ListingFacts = { files: readonly ListingFileFact[]; expected: string | undefined };
+
+export type ListingCheckFn = (facts: ListingFacts) => Omit<DoctorCheck, 'id'>;
+
+/** The files the listing lives in; a missing one is undefined. `dir` is where a missing AGENTS.md goes. */
+export type AgentsInput = {
+    dir: string;
+    agents: TextFile | undefined;
+    claude: TextFile | undefined;
+};
+
+/** What happens to one file; `text` is there for a file to write. */
+export type AgentsStep = { path: string; action: ListingAction; text?: string };
+
+export type PlanAgentsFn = (input: AgentsInput, block: string) => AgentsStep[];
 export type AppendedTextFn = (existing: string, addition: string) => string;
 export type PlanPointerFn = (input: PointerInput) => InitStep[];
 export type GitignoreLineFn = (dir: string, stateDir: string) => string | undefined;
