@@ -121,6 +121,8 @@ export const ERROR_SENTENCE_SEPARATOR = '. ';
 /** A typo is suggested when it is within this many edits, or a third of the name's length. */
 export const SUGGEST_MIN_DISTANCE = 2;
 export const SUGGEST_LENGTH_DIVISOR = 3;
+/** The edit distance of a typo clear enough that no search by meaning is needed. */
+export const CLEAR_TYPO_DISTANCE = 1;
 
 export const ANSI_ESCAPE = '\u001b[';
 export const ANSI_RESET = 0;

@@ -1,5 +1,6 @@
 import {
     ALIAS_SEPARATOR,
+    CLEAR_TYPO_DISTANCE,
     FLAG_ALONE_WORDS,
     FLAG_WITH_VALUE_WORDS,
     HELP_WORD,
@@ -17,6 +18,9 @@ import { isFlagToken } from '../utils/flag-token.js';
 import { beforeTerminator } from '../utils/terminator.js';
 import type {
     CallResolution,
+    ClearTypoFn,
+    ClosestNameFn,
+    TypedWordsFn,
     CommandEntry,
     ExpandTopicAliasFn,
     FindCommandFn,
@@ -60,21 +64,55 @@ function editDistance(a: string, b: string): number {
 const maxSuggestDistance = (name: string): number =>
     Math.max(SUGGEST_MIN_DISTANCE, Math.floor(name.length / SUGGEST_LENGTH_DIVISOR));
 
+/** Every name a call can be typed as: commands, topics, their aliases, and `extraNames`. */
+const namesOf = (registry: Registry, extraNames: readonly string[]): string[] => [
+    ...registry.commands.keys(),
+    ...registry.topics.keys(),
+    ...registry.aliases.keys(),
+    ...registry.topicAliases.keys(),
+    ...extraNames
+];
+
+/** The name nearest in spelling to what was typed, however far it is. */
+export const closestName: ClosestNameFn = (registry, name, extraNames = []) => {
+    const [best] = namesOf(registry, extraNames)
+        .map((candidate) => ({ name: candidate, distance: editDistance(name, candidate) }))
+        .sort((a, b) => a.distance - b.distance);
+
+    return best;
+};
+
 /** The closest command, topic or alias name, if one is close enough to be a likely typo. */
 export const suggest: SuggestFn = (registry, name, extraNames = []) => {
-    const names = [
-        ...registry.commands.keys(),
-        ...registry.topics.keys(),
-        ...registry.aliases.keys(),
-        ...registry.topicAliases.keys(),
-        ...extraNames
-    ];
+    const best = closestName(registry, name, extraNames);
 
-    const [best] = names
-        .map((candidate) => ({ candidate, score: editDistance(name, candidate) }))
-        .sort((a, b) => a.score - b.score);
+    return best && best.distance <= maxSuggestDistance(name) ? best.name : undefined;
+};
 
-    return best && best.score <= maxSuggestDistance(name) ? best.candidate : undefined;
+const wordCount = (name: string): number => name.split(ID_SEPARATOR).length;
+
+/**
+ * The one name that starts with what was typed. Only names with as many words count: the ids of a
+ * topic's commands all start with the topic's, so a topic could never be the only one.
+ */
+function onlyPrefixed(names: readonly string[], typed: string): string | undefined {
+    const [first, ...others] = names.filter(
+        (name) => name.startsWith(typed) && wordCount(name) === wordCount(typed)
+    );
+
+    return others.length ? undefined : first;
+}
+
+/**
+ * The name that what was typed is clearly a mistyping of: one edit away, or else the only name it
+ * is the start of.
+ */
+export const clearTypo: ClearTypoFn = (registry, name, extraNames = []) => {
+    const best = closestName(registry, name, extraNames);
+
+    return best && best.distance <= CLEAR_TYPO_DISTANCE
+        ? best.name
+        : onlyPrefixed(namesOf(registry, extraNames), name);
 };
 
 /** A command by id or by alias. */
@@ -166,6 +204,13 @@ function tokensOf(registry: Registry, argv: readonly string[]): string[] {
 
     return expandTopicAlias(registry, split);
 }
+
+/**
+ * The words an unknown command was typed as: from the word that was not found up to the first flag.
+ * `unknownName` is what `resolve` answered for the same `argv`.
+ */
+export const typedWords: TypedWordsFn = (registry, argv, unknownName) =>
+    leadingWords(tokensOf(registry, argv)).slice(wordCount(unknownName) - 1);
 
 /** The topic the words of a command line stop at, and what follows it. Ask only about a line that names no command. */
 function findTopicCall(registry: Registry, argv: readonly string[]): TopicCall | undefined {

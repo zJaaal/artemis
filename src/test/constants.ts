@@ -52,6 +52,8 @@ export const TOPIC_OLD_FIXTURE_DIR = fileURLToPath(
     new URL('./fixtures/topic-old', import.meta.url)
 );
 
+export const HINTS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/hints', import.meta.url));
+
 export const MISSING_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/not-there', import.meta.url));
 
 /** Base values for the worktrees kit tests; expectations are built from them, never copied. */

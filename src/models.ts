@@ -685,6 +685,31 @@ export type SuggestFn = (
     name: string,
     extraNames?: readonly string[]
 ) => string | undefined;
+/** An unknown command, as its hint needs it. */
+export type UnknownCall = {
+    bin: string;
+    registry: Registry;
+    builtins: readonly Builtin[];
+    /** The command that was not found, with the topic it was typed in. */
+    name: string;
+    /** The words from the one that was not found up to the first flag. */
+    typed: readonly string[];
+};
+
+/** The name nearest in spelling to what was typed, and its edit distance. */
+export type ClosestName = { name: string; distance: number };
+
+export type ClosestNameFn = (
+    registry: Registry,
+    name: string,
+    extraNames?: readonly string[]
+) => ClosestName | undefined;
+export type ClearTypoFn = SuggestFn;
+export type TypedWordsFn = (
+    registry: Registry,
+    argv: readonly string[],
+    unknownName: string
+) => string[];
 export type FindCommandFn = (registry: Registry, id: string) => CommandEntry | undefined;
 export type ExpandTopicAliasFn = (registry: Registry, tokens: readonly string[]) => string[];
 
