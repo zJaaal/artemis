@@ -4,7 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { EXIT_CODE } from '../constants.js';
+import { isAlive } from '../test/alive.js';
 import { art, envelope } from '../test/art.js';
+import { CHILD_WAIT_MS, CHILD_POLL_MS, SILENT_JOB } from '../test/constants.js';
 import { writeCommand } from '../test/project.js';
 import { endDetached } from '../test/detached.js';
 import { createTempFolders } from '../test/temp.js';
@@ -18,33 +20,19 @@ afterEach(async () => {
     folders.cleanUp();
 });
 
-const WAIT_MS = 5000;
-const POLL_MS = 20;
-const SILENT_JOB = 'setInterval(() => {}, 1000)';
-const PRINTING_JOB = "console.log('from the child'); setInterval(() => {}, 1000)";
-
-const isAlive = (pid: number): boolean => {
-    try {
-        process.kill(pid, 0);
-
-        return true;
-    } catch {
-        // ESRCH: there is no such process any more
-        return false;
-    }
-};
+const PRINTING_JOB = `console.log('from the child'); ${SILENT_JOB}`;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function waitForText(file: string, text: string): Promise<string> {
-    for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+    for (let waited = 0; waited < CHILD_WAIT_MS; waited += CHILD_POLL_MS) {
         const content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 
         if (content.includes(text)) {
             return content;
         }
 
-        await sleep(POLL_MS);
+        await sleep(CHILD_POLL_MS);
     }
 
     return '';

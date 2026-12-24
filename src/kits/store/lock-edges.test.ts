@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, test } from 'vitest';
 
 import { isProcessAlive, now, pause, sleep } from './lock-edges.js';
-import { NO_OTHER_USERS_PROCESS } from '../../test/constants.js';
+import { NO_OTHER_USERS_PROCESS, TEN_MINUTES_MS } from '../../test/constants.js';
 
 /** The pid of a process that ran and finished: real, and certainly not alive. */
 const finishedProcessId = (): number => spawnSync(process.execPath, ['-e', '']).pid;
@@ -11,7 +11,6 @@ const finishedProcessId = (): number => spawnSync(process.execPath, ['-e', '']).
 const INIT_PID = 1;
 const CLOCK_TOLERANCE_MS = 1000;
 const SHORT_PAUSE_MS = 1;
-const LONG_SLEEP_MS = 600_000;
 
 describe('isProcessAlive', () => {
     test('this very process is alive', () => {
@@ -47,7 +46,7 @@ describe('sleep', () => {
 
     test('aborting it ends the wait early, without an error', async () => {
         const controller = new AbortController();
-        const waiting = sleep(LONG_SLEEP_MS, controller.signal);
+        const waiting = sleep(TEN_MINUTES_MS, controller.signal);
 
         controller.abort();
 
@@ -55,6 +54,6 @@ describe('sleep', () => {
     });
 
     test('a signal that is already aborted ends it at once', async () => {
-        await expect(sleep(LONG_SLEEP_MS, AbortSignal.abort())).resolves.toBeUndefined();
+        await expect(sleep(TEN_MINUTES_MS, AbortSignal.abort())).resolves.toBeUndefined();
     });
 });

@@ -91,3 +91,32 @@ export const REFUSES_RENAME_OVER_OPEN_FILE = IS_WINDOWS; // a rename over a file
 /** How `rmSync` waits for a temporary folder that something still holds. */
 export const REMOVE_MAX_RETRIES = 10;
 export const REMOVE_RETRY_DELAY_MS = 100;
+
+/** The process id a lock in a test is held by, and one that no process has. */
+export const HOLDER_PID = 4242;
+export const DEAD_PID = 999_999;
+
+/** A wait that a test expects to run out. */
+export const SHORT_TIMEOUT_MS = 100;
+export const VERY_SHORT_TIMEOUT_MS = 50;
+export const TEN_MINUTES_MS = 600_000;
+
+/** How long a test waits for a child to do something, and how often it looks. */
+export const CHILD_WAIT_MS = 5000;
+export const CHILD_POLL_MS = 20;
+/** A script for a child that runs until it is ended, and prints nothing. */
+export const SILENT_JOB = 'setInterval(() => {}, 1000)';
+
+/** The duration of a recorded run, where the value does not matter. */
+export const RUN_MS = 10;
+/** How far past a limit a test goes to see that the limit holds. */
+export const OVER_LIMIT = 5;
+/** A document version no code knows. */
+export const FUTURE_VERSION = 99;
+
+/** A port only root may listen on. */
+export const PRIVILEGED_PORT = 80;
+/** Two bases a multiple of the slot step apart, so they share ports, and one that shares none. */
+export const ELASTIC_PORT = 9200;
+export const CLASHING_PORT = 9600;
+export const FREE_PORT = 9650;

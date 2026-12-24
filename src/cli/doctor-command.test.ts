@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import { EXIT_CODE, HEALTH_PREVIEW_RUNS, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
 import type { DoctorCheck } from '../models.js';
+import { RUN_MS } from '../test/constants.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
@@ -335,8 +336,8 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
         ran: true,
         dryRun: false,
         yes: false,
-        exitCode: 1,
-        ms: 5
+        exitCode: EXIT_CODE.FAILED,
+        ms: RUN_MS
     };
 
     test('no audit file is an ok "no history yet"', async () => {
@@ -373,7 +374,9 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
     test('a run older than 60 days is stale, by the injected clock', async () => {
         const root = newProject();
 
-        writeTrail(root, [{ ...failedRun, exitCode: 0, time: '2026-01-01T00:00:00.000Z' }]);
+        writeTrail(root, [
+            { ...failedRun, exitCode: EXIT_CODE.OK, time: '2026-01-01T00:00:00.000Z' }
+        ]);
 
         expect(statusOf(await runDoctor(root), DOCTOR_CHECK.HISTORY_STALE)).toBe(
             DOCTOR_STATUS.WARN
@@ -409,8 +412,8 @@ describe('art doctor: a command that is destructive by call', () => {
         ran: true,
         dryRun: true,
         yes: false,
-        exitCode: 0,
-        ms: 5
+        exitCode: EXIT_CODE.OK,
+        ms: RUN_MS
     };
 
     test('counts as destructive: only ever previewed is reported', async () => {
@@ -442,8 +445,8 @@ describe('art doctor: a fix with one line per command', () => {
         ran: true,
         dryRun: false,
         yes: false,
-        exitCode: 1,
-        ms: 5
+        exitCode: EXIT_CODE.FAILED,
+        ms: RUN_MS
     });
 
     const projectWithTwoFailing = (): string => {

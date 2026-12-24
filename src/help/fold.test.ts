@@ -15,11 +15,15 @@ const folders = createTempFolders();
 
 afterEach(() => folders.cleanUp());
 
+const BIG_PROJECT = { topics: 10, perTopic: 17, nestedPerTopic: 2, topLevel: 10 };
+/** What a topic of the big project holds, its nested commands included. */
+const PER_TOPIC_TOTAL = BIG_PROJECT.perTopic + BIG_PROJECT.nestedPerTopic;
+
 /** A project of 200 commands: 10 topics of 19 (2 of them in a nested topic) and 10 in no topic. */
 const bigProject = (): string => {
     const dir = path.join(folders.make('artemis-fold-'), 'commands');
 
-    writeGeneratedCommands(dir, { topics: 10, perTopic: 17, nestedPerTopic: 2, topLevel: 10 });
+    writeGeneratedCommands(dir, BIG_PROJECT);
 
     return dir;
 };
@@ -54,8 +58,8 @@ describe('help --brief: folding', () => {
     test('a folded listing lists only the top-level topics, with all their commands counted', async () => {
         const brief = await briefOf(bigProject());
 
-        expect(brief.topics).toHaveLength(10);
-        expect(brief.topics.every((topic) => topic.commands === 19)).toBe(true);
+        expect(brief.topics).toHaveLength(BIG_PROJECT.topics);
+        expect(brief.topics.every((topic) => topic.commands === PER_TOPIC_TOTAL)).toBe(true);
     });
 
     test('a folded listing says how to open a topic', async () => {
@@ -88,7 +92,9 @@ describe('help --brief: folding', () => {
     test('the text folds the same way, with a count on every topic', async () => {
         const result = await art(['help', '--brief'], { commandsDir: bigProject() });
 
-        expect(result.out).toMatch(/topic3\s+Commands of topic3 \(19 commands\)/);
+        expect(result.out).toMatch(
+            new RegExp(`topic3\\s+Commands of topic3 \\(${PER_TOPIC_TOTAL} commands\\)`)
+        );
     });
 
     test('the text of a folded listing has no command of a topic', async () => {
@@ -123,14 +129,18 @@ describe('help <topic> --brief: never folded', () => {
     test('lists every command under the topic, at any depth', async () => {
         const brief = await briefOf(bigProject(), 'topic2');
 
-        expect(brief.commands).toHaveLength(19);
+        expect(brief.commands).toHaveLength(PER_TOPIC_TOTAL);
     });
 
     test('lists the direct sub-topics with their counts', async () => {
         const brief = await briefOf(bigProject(), 'topic2');
 
         expect(brief.topics).toEqual([
-            { id: 'topic2 sub', description: 'Nested commands of topic2', commands: 2 }
+            {
+                id: 'topic2 sub',
+                description: 'Nested commands of topic2',
+                commands: BIG_PROJECT.nestedPerTopic
+            }
         ]);
     });
 

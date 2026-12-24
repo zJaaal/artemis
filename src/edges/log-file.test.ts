@@ -14,6 +14,10 @@ afterEach(() => {
     folders.cleanUp();
 });
 
+const FLUSH_WAIT_MS = LOG_FLUSH_MS * 3;
+const LINE_CHARS = 99;
+const EXTRA_LINES = 10;
+
 describe('openLogFile', () => {
     test('a relative path is resolved against the folder it is given', () => {
         const cwd = folders.make('artemis-log-');
@@ -78,7 +82,7 @@ describe('openLogFile: batched writes', () => {
         const log = openLogFile('a.log', cwd);
 
         log.write('waiting\n');
-        await new Promise((resolve) => setTimeout(resolve, LOG_FLUSH_MS * 3));
+        await new Promise((resolve) => setTimeout(resolve, FLUSH_WAIT_MS));
 
         expect(fs.readFileSync(path.join(cwd, 'a.log'), 'utf8')).toBe('waiting\n');
 
@@ -88,8 +92,8 @@ describe('openLogFile: batched writes', () => {
     test('a big write goes out at once, and every line arrives in order', () => {
         const cwd = folders.make('artemis-log-');
         const log = openLogFile('a.log', cwd);
-        const line = `${'x'.repeat(99)}\n`;
-        const count = Math.ceil(LOG_FLUSH_BYTES / line.length) + 10;
+        const line = `${'x'.repeat(LINE_CHARS)}\n`;
+        const count = Math.ceil(LOG_FLUSH_BYTES / line.length) + EXTRA_LINES;
 
         Array.from({ length: count }, () => line).forEach((chunk) => log.write(chunk));
         log.close();
@@ -120,7 +124,7 @@ describe('openLogFile: a write that fails', () => {
 
         fullDisk();
         log.write('lost\n');
-        await new Promise((resolve) => setTimeout(resolve, LOG_FLUSH_MS * 3));
+        await new Promise((resolve) => setTimeout(resolve, FLUSH_WAIT_MS));
 
         expect(log.failure()).toMatch(/ENOSPC/);
 

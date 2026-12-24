@@ -117,6 +117,8 @@ export const SKILL_WRITE_HINT = 'Give --write the path of a file, in a folder th
 
 /** `history` shows what the audit trail recorded: the newest runs of project commands first. */
 export const HISTORY_WORD = 'history';
+/** The fewest runs `--limit` may ask for. */
+export const HISTORY_MIN_LIMIT = 1;
 /** What `--limit` takes: a whole number, 1 or more. */
 export const POSITIVE_INTEGER = /^[1-9]\d*$/;
 export const HISTORY_USAGE_LINE = `${HISTORY_WORD} [command words]... [--limit <n>] [--json] [--quiet]`;
@@ -137,8 +139,7 @@ export const HISTORY_FLAGS = {
 
 export const HISTORY_SHADOW_WARNING =
     'This project has a command or topic called "history", and the history word of this binary hides it: it cannot be run through here. Rename it.';
-export const HISTORY_LIMIT_HINT =
-    'Give --limit a whole number of runs, 1 or more: history --limit 5';
+export const HISTORY_LIMIT_HINT = `Give --limit a whole number of runs, ${HISTORY_MIN_LIMIT} or more: history --limit 5`;
 export const NOTHING_RECORDED = 'Nothing recorded yet.';
 export const HISTORY_DRY_RUN_TEXT = 'dry run';
 export const HISTORY_LIMIT_PREFIX = `${HISTORY_FLAGS.limit}=`;

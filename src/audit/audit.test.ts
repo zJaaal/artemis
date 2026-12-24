@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { EXIT_CODE } from '../constants.js';
 import { defineCommand } from '../define/define.js';
 import type { AuditDraft } from '../models.js';
 import { parse } from '../parse/parse.js';
@@ -14,13 +15,15 @@ const draft = (overrides: Partial<AuditDraft> = {}): AuditDraft => ({
     ...overrides
 });
 
+const COMMAND_MS = 1840;
+
 const lineOf = (draftOverrides: Partial<AuditDraft> = {}, error?: string, plan: string[] = []) =>
     buildAuditLine({
         commandId: 'db reset',
         draft: draft(draftOverrides),
         startedAt: START,
-        endedAt: START + 1840,
-        exitCode: 0,
+        endedAt: START + COMMAND_MS,
+        exitCode: EXIT_CODE.OK,
         plan,
         error
     });
@@ -129,7 +132,12 @@ describe('buildAuditLine', () => {
     });
 
     test('has the command id, ran and the duration', () => {
-        expect(lineOf()).toMatchObject({ command: 'db reset', ran: true, ms: 1840, exitCode: 0 });
+        expect(lineOf()).toMatchObject({
+            command: 'db reset',
+            ran: true,
+            ms: COMMAND_MS,
+            exitCode: EXIT_CODE.OK
+        });
     });
 
     test('says dryRun and yes from the words before --', () => {
@@ -173,7 +181,7 @@ describe('buildAuditLine', () => {
 });
 
 describe('parseAuditText', () => {
-    const good = JSON.stringify({ time: 't', command: 'a', ran: true, exitCode: 0 });
+    const good = JSON.stringify({ time: 't', command: 'a', ran: true, exitCode: EXIT_CODE.OK });
 
     test('reads one line per entry, in file order', () => {
         const { entries } = parseAuditText(`${good}\n${good.replace('"a"', '"b"')}\n`);

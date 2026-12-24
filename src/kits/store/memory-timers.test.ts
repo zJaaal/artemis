@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 
+import { TEN_MINUTES_MS } from '../../test/constants.js';
 import { createMemoryStore } from './memory.js';
 
 // Its own file: a timer another test leaves running would be counted here too.
 
-const LONG_POLL_MS = 600_000;
 const HOLD_MS = 5;
 
 const pendingTimers = (): number =>
@@ -20,8 +20,8 @@ test('a named lock wait on the real clock leaves no timer pending once the holde
     );
 
     const waiter = store.lock('build', () => 'built', {
-        pollMs: LONG_POLL_MS,
-        timeoutMs: LONG_POLL_MS
+        pollMs: TEN_MINUTES_MS,
+        timeoutMs: TEN_MINUTES_MS
     });
 
     await Promise.all([holder, waiter]);

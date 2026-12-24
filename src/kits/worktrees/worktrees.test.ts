@@ -9,15 +9,20 @@ import {
     KIT_COLORS,
     KIT_LOCK_TIMEOUT_MS,
     KIT_SLOT_STEP,
-    TEMP_REPO_MARKER
+    TEMP_REPO_MARKER,
+    HOLDER_PID,
+    PRIVILEGED_PORT,
+    ELASTIC_PORT,
+    CLASHING_PORT,
+    FREE_PORT
 } from '../../test/constants.js';
 import { addWorktree, git, makeRepo } from '../../test/git.js';
 import { createFakeLockOptions } from '../../test/lock-edges.js';
 import type { TempRepo } from '../../test/models.js';
 import { createTempFolders } from '../../test/temp.js';
 import { thrownBy } from '../../test/thrown.js';
-import { LOCK_SUFFIX } from '../store/constants.js';
-import { FIRST_WORKTREE_SLOT } from './constants.js';
+import { LOCK_SUFFIX, STORE_INDENT_SPACES } from '../store/constants.js';
+import { FIRST_WORKTREE_SLOT, DEFAULT_MAX_SLOTS } from './constants.js';
 import type { LockOptions } from '../store/models.js';
 import { defineStore } from '../store/store.js';
 import type { WorktreesOptions } from './models.js';
@@ -36,7 +41,6 @@ const portsAt = (slot: number) => ({
 });
 
 const ENV_VAR = 'APP_WORKTREE';
-const HOLDER_PID = 4242;
 
 let dir: string;
 let main: TempRepo;
@@ -387,7 +391,11 @@ describe('a registry kept by Artemis 0.1', () => {
         const registryDocument = instancesDocument();
 
         fs.mkdirSync(path.dirname(registryDocument.file), { recursive: true });
-        fs.writeFileSync(registryDocument.file, `${JSON.stringify(writtenBy01, null, 4)}\n`);
+
+        fs.writeFileSync(
+            registryDocument.file,
+            `${JSON.stringify(writtenBy01, null, STORE_INDENT_SPACES)}\n`
+        );
 
         expect(kit({ registry: registryDocument }).get('qa')).toMatchObject({
             name: 'qa',
@@ -497,28 +505,38 @@ describe('names that look like members of an object', () => {
 describe('defineWorktrees: the port plan', () => {
     test('bases that meet in two slots below the limit are a TypeError that names both keys', () => {
         expect(
-            thrownBy(() => kit({ ports: { elasticsearch: 9200, elasticsearchPerf: 9600 } }))
+            thrownBy(() =>
+                kit({ ports: { elasticsearch: ELASTIC_PORT, elasticsearchPerf: CLASHING_PORT } })
+            )
         ).toMatchObject({
             name: 'TypeError',
-            message: expect.stringMatching(/elasticsearch \(9200\) and elasticsearchPerf \(9600\)/)
+            message: expect.stringMatching(
+                new RegExp(
+                    `elasticsearch \\(${ELASTIC_PORT}\\) and elasticsearchPerf \\(${CLASHING_PORT}\\)`
+                )
+            )
         });
     });
 
     test('the same bases pass once they are not a multiple of the step apart', () => {
         expect(() =>
-            kit({ ports: { elasticsearch: 9200, elasticsearchPerf: 9650 } })
+            kit({ ports: { elasticsearch: ELASTIC_PORT, elasticsearchPerf: FREE_PORT } })
         ).not.toThrow();
     });
 
     test('a pair far apart passes with the default limit and is refused with a bigger one', () => {
-        expect(thrownBy(() => kit({ ports: { a: 9200, b: 4200 }, maxSlots: 51 }))).toBeInstanceOf(
-            TypeError
-        );
+        expect(
+            thrownBy(() =>
+                kit({ ports: { a: ELASTIC_PORT, b: KIT_BASE_PORTS.frontend }, maxSlots: 51 })
+            )
+        ).toBeInstanceOf(TypeError);
     });
 
     test('a port below 1024 is a TypeError naming the key, the slot and the port', () => {
-        expect(thrownBy(() => kit({ ports: { http: 80 } }))).toMatchObject({
-            message: expect.stringMatching(/ports\.http is 80 in slot 0/)
+        expect(thrownBy(() => kit({ ports: { http: PRIVILEGED_PORT } }))).toMatchObject({
+            message: expect.stringMatching(
+                new RegExp(`ports\\.http is ${PRIVILEGED_PORT} in slot 0`)
+            )
         });
     });
 
@@ -546,10 +564,10 @@ describe('maxSlots', () => {
     test('with every slot from 1 to maxSlots - 1 registered, the next one is "All 19 slots are taken"', () => {
         const worktrees = kit();
 
-        detached(worktrees, 19);
+        detached(worktrees, DEFAULT_MAX_SLOTS - 1);
 
         expect(thrownBy(() => worktrees.ensureDetached({ name: 'one-more' }))).toMatchObject({
-            message: 'All 19 slots are taken',
+            message: `All ${DEFAULT_MAX_SLOTS - 1} slots are taken`,
             hint: expect.stringContaining('maxSlots')
         });
     });
@@ -580,13 +598,15 @@ describe('maxSlots', () => {
         });
     });
 
+    const FAR_SLOT = 40;
+
     test('a registry that already holds a slot past the limit still lists it', () => {
         const shared = registry();
 
-        shared.write({ far: { slot: 40, root: null } });
+        shared.write({ far: { slot: FAR_SLOT, root: null } });
 
         expect(
-            kit({ registry: shared, maxSlots: 20 })
+            kit({ registry: shared, maxSlots: DEFAULT_MAX_SLOTS })
                 .list()
                 .map((instance) => instance.name)
         ).toEqual(['main', 'far']);

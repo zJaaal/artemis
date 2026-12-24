@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import { AUDIT_FILE_NAME, EXIT_CODE } from '../constants.js';
 import type { AuditLine } from '../models.js';
+import { RUN_MS, OVER_LIMIT } from '../test/constants.js';
 import { makeAuditProject } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
@@ -41,8 +42,8 @@ const line = (overrides: Partial<AuditLine>): AuditLine => ({
     ran: true,
     dryRun: false,
     yes: false,
-    exitCode: 0,
-    ms: 10,
+    exitCode: EXIT_CODE.OK,
+    ms: RUN_MS,
     ...overrides
 });
 
@@ -114,7 +115,7 @@ describe('art history: reading the trail', () => {
 
         writeTrail(
             root,
-            Array.from({ length: HISTORY_DEFAULT_LIMIT + 5 }, () => line({}))
+            Array.from({ length: HISTORY_DEFAULT_LIMIT + OVER_LIMIT }, () => line({}))
         );
 
         expect(entriesOf((await art(['history', '--json'], root)).out)).toHaveLength(

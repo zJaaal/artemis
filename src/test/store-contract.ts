@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { CommandError } from '../errors/errors.js';
+import { LOCK_LABEL_MAX_LENGTH } from '../kits/store/constants.js';
 import type { LockHolder } from '../kits/store/models.js';
 import type { CreateStoreFn } from './models.js';
 import { thrownBy } from './thrown.js';
@@ -14,6 +15,8 @@ const UPGRADES = { 1: upgradeToOne, 2: upgradeToTwo };
 
 const VERSION_THREE_FILE = { $version: 3, data: { future: true } };
 const WORK_MS = 5;
+const LONGER_WORK_MS = WORK_MS * 3;
+const PATIENT_TIMEOUT_MS = WORK_MS * 20;
 const POLL_MS = 2;
 const BAD_NAMES = ['Steps', '../steps', 'a/b', 'steps.json', '', '-steps'];
 
@@ -761,7 +764,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
                 onWait: (holder) => told.push(holder)
             });
 
-            await sleepFor(WORK_MS * 3);
+            await sleepFor(LONGER_WORK_MS);
             door.open();
             await Promise.all([first, second]);
 
@@ -814,7 +817,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
             const first = store.lock('build', () => door.closed);
 
             const second = store.lock('build', () => 'second', {
-                timeoutMs: WORK_MS * 20,
+                timeoutMs: PATIENT_TIMEOUT_MS,
                 pollMs: POLL_MS
             });
 
@@ -837,7 +840,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
                 onWait: (holder) => told.push(holder)
             });
 
-            await sleepFor(WORK_MS * 3);
+            await sleepFor(LONGER_WORK_MS);
             door.open();
             await Promise.all([first, second]);
 
@@ -856,7 +859,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
                 onWait: (holder) => told.push(holder)
             });
 
-            await sleepFor(WORK_MS * 3);
+            await sleepFor(LONGER_WORK_MS);
             door.open();
             await Promise.all([first, second]);
 
@@ -875,7 +878,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
                 onWait: (holder) => told.push(holder)
             });
 
-            await sleepFor(WORK_MS * 3);
+            await sleepFor(LONGER_WORK_MS);
             door.open();
             await Promise.all([first, second]);
 
@@ -903,7 +906,7 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
             { name: 'an empty label', label: '' },
             { name: 'a label with a line break', label: 'one\ntwo' },
             { name: 'a label with a carriage return', label: 'one\rtwo' },
-            { name: 'a label over the limit', label: 'x'.repeat(121) },
+            { name: 'a label over the limit', label: 'x'.repeat(LOCK_LABEL_MAX_LENGTH + 1) },
             { name: 'a label that is not a string', label: 42 }
         ])('$name is a TypeError', async ({ label }) => {
             await expect(async () =>
@@ -912,7 +915,11 @@ export const describeStoreContract = (label: string, create: CreateStoreFn): voi
         });
 
         test('a label of exactly the limit is accepted', async () => {
-            expect(await create().lock('build', () => 'x', { label: 'x'.repeat(120) })).toBe('x');
+            expect(
+                await create().lock('build', () => 'x', {
+                    label: 'x'.repeat(LOCK_LABEL_MAX_LENGTH)
+                })
+            ).toBe('x');
         });
 
         test('different names do not exclude each other', async () => {

@@ -2,6 +2,10 @@ import type { StdioOptions } from 'node:child_process';
 
 import type { ExecMode, FlagDefinition, StyleCodes } from './models.js';
 
+export const BYTES_PER_KB = 1024;
+/** Where the words of the command line start in `process.argv`: after node and the script. */
+export const ARGV_WORDS_START = 2;
+
 /** Exit codes: 0 success, 1 the command failed, 2 the command line was wrong. */
 export const EXIT_CODE = { OK: 0, FAILED: 1, USAGE: 2 } as const;
 
@@ -159,7 +163,7 @@ export const EXEC_TAIL_LINE_CHARS = 200;
 /** How many lines matching `errorPattern` a failed child keeps: the first ones. */
 export const EXEC_ERROR_LINES = 20;
 /** The longest line `errorPattern` reads whole: a line that never ends (a progress bar) must not grow without limit. */
-export const EXEC_ERROR_LINE_BUFFER_CHARS = 64 * 1024;
+export const EXEC_ERROR_LINE_BUFFER_CHARS = 64 * BYTES_PER_KB;
 export const EXEC_PATTERN_STATEFUL_FLAGS = ['g', 'y'] as const;
 export const EXEC_PATTERN_STATEFUL =
     'ctx.exec: errorPattern cannot have the g or y flag, they make test() remember where it was';
@@ -180,7 +184,7 @@ export const LINE_BREAK = '\n';
 /** `w` creates the file or empties the one that is there. */
 export const LOG_FILE_OPEN_MODE = 'w';
 /** The log is written in batches: when this much is waiting, or this long after the first line waits. */
-export const LOG_FLUSH_BYTES = 64 * 1024;
+export const LOG_FLUSH_BYTES = 64 * BYTES_PER_KB;
 export const LOG_FLUSH_MS = 100;
 export const LOG_FILE_HINT = 'Check the folder exists and can be written.';
 /** Version ranges: the forms the checker understands. Anything else is "not checked", never a warning. */
@@ -214,7 +218,7 @@ export const SKILL_MAX_DESTRUCTIVE = 20;
 /** The most bytes the "Writing a command" section may take, with the default bin and commands folder. */
 export const SKILL_AUTHORING_MAX_BYTES = 900;
 /** The most bytes the generated skill of the fixture project may take. */
-export const SKILL_MAX_BYTES = 4 * 1024;
+export const SKILL_MAX_BYTES = 4 * BYTES_PER_KB;
 export const SKILL_MAX_EXAMPLES = 10;
 export const AGENTS_FILE = 'AGENTS.md';
 export const LINE_BREAKS = /\s*[\r\n]+\s*/g;
@@ -288,7 +292,7 @@ export const AGENTS_CALLING_HEADING = '## Calling a command (the contract an age
 export const AGENTS_ADDING_HEADING = '## Adding a command (for an agent writing its own tooling)';
 export const AGENTS_RUNNING_HEADING = '## Running the CLI';
 /** What `help --agents` must stay under, in bytes: it is what a calling agent reads up front. */
-export const AGENTS_DOC_MAX_BYTES = 5 * 1024;
+export const AGENTS_DOC_MAX_BYTES = 5 * BYTES_PER_KB;
 /** Starts a section of AGENTS.md. */
 export const MARKDOWN_SECTION_START = '## ';
 export const MARKDOWN_FENCE = '```';
@@ -389,7 +393,7 @@ export const VERSION_PATCH_INDEX = 2;
 export const AUDIT_FILE_NAME = 'audit.jsonl';
 /** What the file becomes when it passes `AUDIT_MAX_BYTES`: one old file, replaced each time. */
 export const AUDIT_ROTATED_FILE_NAME = 'audit.1.jsonl';
-export const AUDIT_MAX_BYTES = 1024 * 1024;
+export const AUDIT_MAX_BYTES = BYTES_PER_KB * BYTES_PER_KB;
 export const AUDIT_CONFIG_KEY = 'audit';
 export const AUDIT_WRITE_WARNING = 'could not write the audit trail';
 export const NEWLINE = '\n';
@@ -408,7 +412,7 @@ export const HEALTH_FAILING_RUNS = 3;
 export const HEALTH_PREVIEW_RUNS = 3;
 /** A command whose newest run is older than this many days is reported. */
 export const HEALTH_STALE_DAYS = 60;
-export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+export const MS_PER_DAY = 24 * 60 * 60 * MS_PER_SECOND;
 
 // ---------------------------------------------------------------------------------------------
 // `art init`: the agent pointer and the gitignore line

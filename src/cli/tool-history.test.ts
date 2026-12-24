@@ -69,7 +69,7 @@ describe('a published tool that turns auditing on', () => {
         await tool(['greet', 'ana', '--json'], binFile);
 
         expect(entriesOf((await tool(['history', '--json'], binFile)).out)).toMatchObject([
-            { command: 'greet', argv: ['ana'], exitCode: 0 }
+            { command: 'greet', argv: ['ana'], exitCode: EXIT_CODE.OK }
         ]);
     });
 

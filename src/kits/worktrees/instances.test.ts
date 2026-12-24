@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { KIT_BASE_PORTS, KIT_COLORS, KIT_SLOT_STEP } from '../../test/constants.js';
+import { KIT_BASE_PORTS, KIT_COLORS, KIT_SLOT_STEP, OVER_LIMIT } from '../../test/constants.js';
 import { DEFAULT_MAX_SLOTS, FIRST_WORKTREE_SLOT, MAIN_SLOT, SLOT_RESULT } from './constants.js';
 import { describeInstance, nextFreeSlot, uniqueName } from './instances.js';
 
@@ -114,7 +114,7 @@ describe('nextFreeSlot', () => {
     });
 
     test('a slot registered past the limit does not matter to the ones below it', () => {
-        const records = { far: { slot: DEFAULT_MAX_SLOTS + 5, root: null } };
+        const records = { far: { slot: DEFAULT_MAX_SLOTS + OVER_LIMIT, root: null } };
 
         expect(nextFreeSlot(records, search, nothingInUse)).toEqual({
             kind: SLOT_RESULT.SLOT,

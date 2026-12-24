@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { OVER_LIMIT } from '../../test/constants.js';
 import { MAX_INSTANCE_NAME_LENGTH } from './constants.js';
 import { toWorktreeName } from './names.js';
 
@@ -17,7 +18,7 @@ describe('toWorktreeName', () => {
     });
 
     test('a long name is cut to the maximum length', () => {
-        expect(toWorktreeName('a'.repeat(MAX_INSTANCE_NAME_LENGTH + 9))).toHaveLength(
+        expect(toWorktreeName('a'.repeat(MAX_INSTANCE_NAME_LENGTH + OVER_LIMIT))).toHaveLength(
             MAX_INSTANCE_NAME_LENGTH
         );
     });

@@ -8,6 +8,7 @@ import { EXIT_CODE } from '../constants.js';
 import { STORE_INDENT_SPACES } from '../kits/store/constants.js';
 import { defineStore } from '../kits/store/store.js';
 import { LOCK_SUFFIX } from '../kits/store/constants.js';
+import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS, FUTURE_VERSION } from '../test/constants.js';
 import { createFakeLockOptions } from '../test/lock-edges.js';
 import type { Envelope, PromptsFake } from '../test/models.js';
 import { makeProject } from '../test/project.js';
@@ -533,7 +534,9 @@ describe('art state <doc> --reset', () => {
     });
 
     test('resets a document whose version is newer than any code knows', async () => {
-        const { root, dir } = newProject({ documents: { steps: { $version: 99, data: STEPS } } });
+        const { root, dir } = newProject({
+            documents: { steps: { $version: FUTURE_VERSION, data: STEPS } }
+        });
 
         await art(['state', 'steps', '--reset', '--yes'], root);
 
@@ -700,10 +703,6 @@ describe('art state: the word is the binary’s own', () => {
 });
 
 describe('art state --reset waits for the document lock', () => {
-    const HOLDER_PID = 4242;
-    const DEAD_PID = 999_999;
-    const TIMEOUT_MS = 100;
-
     /** Runs the state command itself, with a fake clock and liveness, so no test sleeps. */
     const reset = (root: string, lock: ReturnType<typeof createFakeLockOptions>['options']) => {
         const stdout = createSink();
@@ -731,7 +730,7 @@ describe('art state --reset waits for the document lock', () => {
 
         const { options, pauses } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS,
+            timeoutMs: SHORT_TIMEOUT_MS,
             onPause: () => fs.rmSync(lock, { force: true })
         });
 
@@ -748,7 +747,7 @@ describe('art state --reset waits for the document lock', () => {
 
         const { options } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS
+            timeoutMs: SHORT_TIMEOUT_MS
         });
 
         await expect(reset(root, options)).rejects.toMatchObject({
@@ -763,7 +762,7 @@ describe('art state --reset waits for the document lock', () => {
 
         const { options, pauses } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS
+            timeoutMs: SHORT_TIMEOUT_MS
         });
 
         await reset(root, options);

@@ -15,6 +15,8 @@ const newLog = (name = 'run.log'): string => path.join(folders.make('artemis-run
 
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
 
+const MANY_LINES = 2000;
+
 describe('--log: what the file holds', () => {
     test('every ctx.log and ctx.warn line and all child output, even under --quiet', async () => {
         const file = newLog();
@@ -215,7 +217,7 @@ describe('--quiet', () => {
     });
 
     test('with --json and a child that prints a lot, stderr stays empty', async () => {
-        const script = "for (let i = 0; i < 2000; i++) console.log('line ' + i)";
+        const script = `for (let i = 0; i < ${MANY_LINES}; i++) console.log('line ' + i)`;
         const run = await art(['exec', script, '--json', '--quiet']);
 
         expect(envelope(run).ok).toBe(true);
@@ -223,7 +225,7 @@ describe('--quiet', () => {
     });
 
     test('and stdout is exactly one object', async () => {
-        const script = "for (let i = 0; i < 2000; i++) console.log('line ' + i)";
+        const script = `for (let i = 0; i < ${MANY_LINES}; i++) console.log('line ' + i)`;
         const run = await art(['exec', script, '--json', '--quiet']);
 
         expect(() => JSON.parse(run.out)).not.toThrow();

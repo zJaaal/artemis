@@ -3,7 +3,7 @@ import { readTextIfExists } from '../edges/files.js';
 import { CommandError } from '../errors/errors.js';
 import type { ReadHistoryFn } from '../models.js';
 import { messageOf } from '../utils/error-message.js';
-import { HISTORY_DEFAULT_LIMIT } from './constants.js';
+import { HISTORY_DEFAULT_LIMIT, HISTORY_MIN_LIMIT } from './constants.js';
 import { selectHistory } from './history.js';
 
 /** The text of the audit trail, or undefined when nothing was recorded yet. */
@@ -28,7 +28,7 @@ function readAuditText(file: string): string | undefined {
 export const readHistory: ReadHistoryFn = (auditFile, options = {}) => {
     const { command, limit = HISTORY_DEFAULT_LIMIT } = options;
 
-    if (!Number.isInteger(limit) || limit < 1) {
+    if (!Number.isInteger(limit) || limit < HISTORY_MIN_LIMIT) {
         throw new TypeError(
             `readHistory: limit must be a whole number above 0, but got ${String(limit)}`
         );

@@ -6,12 +6,16 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { FOLDER_PROBLEM } from '../constants.js';
 
 import { CommandError } from '../errors/errors.js';
+import { isAlive } from '../test/alive.js';
 import {
     NO_EXECUTE_MODE,
     NO_PERMISSION_BITS,
     NO_PROCESS_GROUPS,
     ROOT_UID,
-    UNREADABLE_MODE
+    UNREADABLE_MODE,
+    CHILD_WAIT_MS,
+    CHILD_POLL_MS,
+    SILENT_JOB
 } from '../test/constants.js';
 import { withMode } from '../test/permissions.js';
 import { endDetached } from '../test/detached.js';
@@ -29,36 +33,20 @@ afterEach(async () => {
     folders.cleanUp();
 });
 
-const WRITE_WAIT_MS = 5000;
-const POLL_MS = 20;
-const SILENT_JOB = 'setInterval(() => {}, 1000)';
-
-const PRINTING_JOB =
-    "console.log('out line'); console.error('err line'); setInterval(() => {}, 1000)";
-
-const isAlive = (pid: number): boolean => {
-    try {
-        process.kill(pid, 0);
-
-        return true;
-    } catch {
-        // ESRCH: there is no such process any more
-        return false;
-    }
-};
+const PRINTING_JOB = `console.log('out line'); console.error('err line'); ${SILENT_JOB}`;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Waits (bounded) until the file holds something, so a test never depends on how fast a child writes. */
 async function contentOf(file: string, wanted: number): Promise<string> {
-    for (let waited = 0; waited < WRITE_WAIT_MS; waited += POLL_MS) {
+    for (let waited = 0; waited < CHILD_WAIT_MS; waited += CHILD_POLL_MS) {
         const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 
         if (text.length >= wanted) {
             return text;
         }
 
-        await sleep(POLL_MS);
+        await sleep(CHILD_POLL_MS);
     }
 
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';

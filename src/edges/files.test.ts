@@ -305,20 +305,22 @@ const isWindows = process.platform === WINDOWS_PLATFORM;
 const HOLD_MS = 80;
 const HOLD_THE_FILE = `const fs = require('node:fs'); const fd = fs.openSync(process.argv.at(-1), 'r'); process.stdout.write('open'); setTimeout(() => fs.closeSync(fd), ${HOLD_MS})`;
 
+const FAILED_RENAMES = 3;
+
 describe('renameWithRetry', () => {
     test.each(['EPERM', 'EACCES', 'EBUSY'])(
         'on Windows a rename that fails with %s is tried again',
         (code) => {
-            const { edges, calls } = flakyRename(code, 3, 'win32');
+            const { edges, calls } = flakyRename(code, FAILED_RENAMES, 'win32');
 
             renameWithRetry('a', 'b', edges);
 
-            expect(calls).toHaveLength(4);
+            expect(calls).toHaveLength(FAILED_RENAMES + 1);
         }
     );
 
     test('with ATOMIC_RENAME_RETRY_MS between the tries', () => {
-        const { edges, pauses } = flakyRename('EPERM', 3, 'win32');
+        const { edges, pauses } = flakyRename('EPERM', FAILED_RENAMES, 'win32');
 
         renameWithRetry('a', 'b', edges);
 

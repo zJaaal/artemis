@@ -2,6 +2,7 @@ import net from 'node:net';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
+import { KIT_BASE_PORTS } from '../../test/constants.js';
 import { PORT_PROBE_TIMEOUT_MS } from './constants.js';
 import type { PortProbeEdges } from './models.js';
 import { createPortProbe } from './port-edges.js';
@@ -38,6 +39,9 @@ const freePort = async (): Promise<number> => {
 
     return port;
 };
+
+const PROBED_PORT = KIT_BASE_PORTS.http;
+const PROBE_TOOK_MS = 1000;
 
 describe('createPortProbe: with real children', () => {
     test('a port held by a server on 0.0.0.0 is reported in use', async () => {
@@ -89,31 +93,31 @@ describe('createPortProbe: it fails open', () => {
             edges({ spawn: () => ({ status: null, stdout: '', failed: true }) })
         );
 
-        expect(probe([8080])).toEqual(new Set());
+        expect(probe([PROBED_PORT])).toEqual(new Set());
     });
 
     test('a child that exits non-zero counts as nothing in use, whatever it printed', () => {
         const probe = createPortProbe(
-            edges({ spawn: () => ({ status: 1, stdout: '8080', failed: false }) })
+            edges({ spawn: () => ({ status: 1, stdout: String(PROBED_PORT), failed: false }) })
         );
 
-        expect(probe([8080])).toEqual(new Set());
+        expect(probe([PROBED_PORT])).toEqual(new Set());
     });
 
     test('a child that timed out (no status) counts as nothing in use', () => {
         const probe = createPortProbe(
-            edges({ spawn: () => ({ status: null, stdout: '8080', failed: false }) })
+            edges({ spawn: () => ({ status: null, stdout: String(PROBED_PORT), failed: false }) })
         );
 
-        expect(probe([8080])).toEqual(new Set());
+        expect(probe([PROBED_PORT])).toEqual(new Set());
     });
 
     test('output that is not ports is ignored', () => {
         const probe = createPortProbe(
-            edges({ spawn: () => ({ status: 0, stdout: 'oops\n8080\n', failed: false }) })
+            edges({ spawn: () => ({ status: 0, stdout: `oops\n${PROBED_PORT}\n`, failed: false }) })
         );
 
-        expect(probe([8080])).toEqual(new Set([8080]));
+        expect(probe([PROBED_PORT])).toEqual(new Set([PROBED_PORT]));
     });
 
     test('a bad executable through the real edge counts as nothing in use', () => {
@@ -126,7 +130,7 @@ describe('createPortProbe: it fails open', () => {
             }
         });
 
-        expect(probe([8080])).toEqual(new Set());
+        expect(probe([PROBED_PORT])).toEqual(new Set());
     });
 });
 
@@ -138,7 +142,7 @@ describe('createPortProbe: the shared deadline', () => {
         const probe = createPortProbe({
             spawn: (_command, _args, timeoutMs) => {
                 timeouts.push(timeoutMs);
-                clock += 1000;
+                clock += PROBE_TOOK_MS;
 
                 return { status: 0, stdout: '', failed: false };
             },
@@ -149,7 +153,7 @@ describe('createPortProbe: the shared deadline', () => {
         probe([1]);
         probe([2]);
 
-        expect(timeouts).toEqual([PORT_PROBE_TIMEOUT_MS, PORT_PROBE_TIMEOUT_MS - 1000]);
+        expect(timeouts).toEqual([PORT_PROBE_TIMEOUT_MS, PORT_PROBE_TIMEOUT_MS - PROBE_TOOK_MS]);
     });
 
     test('once it is spent the rest count as free, and no child is started', () => {
@@ -161,15 +165,15 @@ describe('createPortProbe: the shared deadline', () => {
                 started++;
                 clock += PORT_PROBE_TIMEOUT_MS;
 
-                return { status: 0, stdout: '8080', failed: false };
+                return { status: 0, stdout: String(PROBED_PORT), failed: false };
             },
             now: () => clock,
             execPath: process.execPath
         });
 
-        probe([8080]);
+        probe([PROBED_PORT]);
 
-        expect([probe([8080]), started]).toEqual([new Set(), 1]);
+        expect([probe([PROBED_PORT]), started]).toEqual([new Set(), 1]);
     });
 });
 

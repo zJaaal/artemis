@@ -6,9 +6,11 @@ import {
     HEALTH_STALE_DAYS,
     MS_PER_DAY,
     DOCTOR_STATUS,
-    DOCTOR_CHECK
+    DOCTOR_CHECK,
+    EXIT_CODE
 } from '../constants.js';
 import type { AuditLine, DoctorCheck, HealthFacts } from '../models.js';
+import { RUN_MS } from '../test/constants.js';
 import { healthChecks } from './health.js';
 
 const MANY_LINES = 1000;
@@ -22,8 +24,8 @@ const line = (overrides: Partial<AuditLine>): AuditLine => ({
     ran: true,
     dryRun: false,
     yes: false,
-    exitCode: 0,
-    ms: 10,
+    exitCode: EXIT_CODE.OK,
+    ms: RUN_MS,
     ...overrides
 });
 
@@ -39,6 +41,9 @@ const checksOf = (entries: AuditLine[], overrides: Partial<HealthFacts> = {}): D
     healthChecks({ history: { present: true, entries }, loaded: LOADED, now: NOW, ...overrides });
 
 const ids = (checks: DoctorCheck[]): string[] => checks.map((check) => check.id);
+
+/** How far past the stale limit an old run is. */
+const STALE_MARGIN_DAYS = 40;
 
 describe('healthChecks: no history', () => {
     test('no audit file is one ok check, "no history yet"', () => {
@@ -71,11 +76,11 @@ describe('healthChecks: no history', () => {
 
 describe('healthChecks: nothing wrong', () => {
     test('says how many runs it looked at', () => {
-        expect(checksOf(times(4, {}))).toEqual([
+        expect(checksOf(times(HEALTH_FAILING_RUNS + 1, {}))).toEqual([
             {
                 id: DOCTOR_CHECK.HISTORY,
                 status: DOCTOR_STATUS.OK,
-                message: 'no problems in the last 4 runs'
+                message: `no problems in the last ${HEALTH_FAILING_RUNS + 1} runs`
             }
         ]);
     });
@@ -83,7 +88,7 @@ describe('healthChecks: nothing wrong', () => {
 
 describe('healthChecks: failing', () => {
     test('a command whose last 3 real runs all failed is reported, naming it', () => {
-        const [check] = checksOf(times(HEALTH_FAILING_RUNS, { exitCode: 1 }));
+        const [check] = checksOf(times(HEALTH_FAILING_RUNS, { exitCode: EXIT_CODE.FAILED }));
 
         expect(check).toMatchObject({
             id: DOCTOR_CHECK.HISTORY_FAILING,
@@ -94,36 +99,43 @@ describe('healthChecks: failing', () => {
     });
 
     test('one success among the last 3 clears it', () => {
-        const entries = [line({ exitCode: 1 }), line({ exitCode: 0 }), line({ exitCode: 1 })];
+        const entries = [
+            line({ exitCode: EXIT_CODE.FAILED }),
+            line({ exitCode: EXIT_CODE.OK }),
+            line({ exitCode: EXIT_CODE.FAILED })
+        ];
 
         expect(ids(checksOf(entries))).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 
     test('an old success followed by 3 failures is reported', () => {
-        const entries = [line({ exitCode: 0 }), ...times(HEALTH_FAILING_RUNS, { exitCode: 1 })];
+        const entries = [
+            line({ exitCode: EXIT_CODE.OK }),
+            ...times(HEALTH_FAILING_RUNS, { exitCode: EXIT_CODE.FAILED })
+        ];
 
         expect(ids(checksOf(entries))).toEqual([DOCTOR_CHECK.HISTORY_FAILING]);
     });
 
     test('fewer than 3 real runs is not enough', () => {
-        expect(ids(checksOf(times(HEALTH_FAILING_RUNS - 1, { exitCode: 1 })))).toEqual([
-            DOCTOR_CHECK.HISTORY
-        ]);
+        expect(
+            ids(checksOf(times(HEALTH_FAILING_RUNS - 1, { exitCode: EXIT_CODE.FAILED })))
+        ).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 
     test('a usage error (ran false) never counts as a failure', () => {
-        expect(ids(checksOf(times(5, { ran: false, exitCode: 2 })))).toEqual([
-            DOCTOR_CHECK.HISTORY
-        ]);
+        expect(
+            ids(checksOf(times(HEALTH_FAILING_RUNS + 2, { ran: false, exitCode: EXIT_CODE.USAGE })))
+        ).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 
     test('a dry run is not a real run, so it does not break a streak either', () => {
         const entries = [
-            line({ exitCode: 1 }),
-            line({ exitCode: 1, dryRun: true }),
-            line({ exitCode: 0, dryRun: true }),
-            line({ exitCode: 1 }),
-            line({ exitCode: 1 })
+            line({ exitCode: EXIT_CODE.FAILED }),
+            line({ exitCode: EXIT_CODE.FAILED, dryRun: true }),
+            line({ exitCode: EXIT_CODE.OK, dryRun: true }),
+            line({ exitCode: EXIT_CODE.FAILED }),
+            line({ exitCode: EXIT_CODE.FAILED })
         ];
 
         expect(ids(checksOf(entries))).toEqual([DOCTOR_CHECK.HISTORY_FAILING]);
@@ -131,8 +143,8 @@ describe('healthChecks: failing', () => {
 
     test('several commands are one check naming each, with a fix for each', () => {
         const entries = [
-            ...times(3, { exitCode: 1 }),
-            ...times(3, { command: 'db reset', exitCode: 1 })
+            ...times(HEALTH_FAILING_RUNS, { exitCode: EXIT_CODE.FAILED }),
+            ...times(HEALTH_FAILING_RUNS, { command: 'db reset', exitCode: EXIT_CODE.FAILED })
         ];
 
         expect(checksOf(entries)).toEqual([
@@ -169,13 +181,15 @@ describe('healthChecks: only previewed', () => {
     });
 
     test('a command that is not destructive is not reported', () => {
-        expect(ids(checksOf(times(5, { command: 'build', dryRun: true })))).toEqual([
-            DOCTOR_CHECK.HISTORY
-        ]);
+        expect(
+            ids(checksOf(times(HEALTH_PREVIEW_RUNS + 2, { command: 'build', dryRun: true })))
+        ).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 
     test('a dry run that did not run (a usage error) is not a preview', () => {
-        expect(ids(checksOf(dry(5, { ran: false, exitCode: 2 })))).toEqual([DOCTOR_CHECK.HISTORY]);
+        expect(
+            ids(checksOf(dry(HEALTH_PREVIEW_RUNS + 2, { ran: false, exitCode: EXIT_CODE.USAGE })))
+        ).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 });
 
@@ -198,7 +212,10 @@ describe('healthChecks: stale', () => {
     });
 
     test('a recent run after an old one is not stale', () => {
-        const entries = [line({ time: daysAgo(100) }), line({ time: daysAgo(1) })];
+        const entries = [
+            line({ time: daysAgo(HEALTH_STALE_DAYS + STALE_MARGIN_DAYS) }),
+            line({ time: daysAgo(1) })
+        ];
 
         expect(ids(checksOf(entries))).toEqual([DOCTOR_CHECK.HISTORY]);
     });
@@ -250,19 +267,30 @@ describe('healthChecks: many lines of one command', () => {
 
 describe('healthChecks: commands that are gone', () => {
     test('a command that no longer exists produces nothing', () => {
-        const entries = times(5, { command: 'removed', exitCode: 1 });
+        const entries = times(HEALTH_FAILING_RUNS + 2, {
+            command: 'removed',
+            exitCode: EXIT_CODE.FAILED
+        });
 
         expect(ids(checksOf(entries))).toEqual([DOCTOR_CHECK.HISTORY]);
     });
 
     test('a gone command is not counted in the runs looked at', () => {
-        const entries = [...times(2, {}), ...times(5, { command: 'removed' })];
+        const entries = [
+            ...times(HEALTH_FAILING_RUNS - 1, {}),
+            ...times(HEALTH_FAILING_RUNS + 2, { command: 'removed' })
+        ];
 
-        expect(checksOf(entries)[0]?.message).toBe('no problems in the last 2 runs');
+        expect(checksOf(entries)[0]?.message).toBe(
+            `no problems in the last ${HEALTH_FAILING_RUNS - 1} runs`
+        );
     });
 
     test('when the commands could not be listed nothing is ignored as gone', () => {
-        const entries = times(HEALTH_FAILING_RUNS, { command: 'removed', exitCode: 1 });
+        const entries = times(HEALTH_FAILING_RUNS, {
+            command: 'removed',
+            exitCode: EXIT_CODE.FAILED
+        });
 
         expect(ids(checksOf(entries, { loaded: undefined }))).toEqual([
             DOCTOR_CHECK.HISTORY_FAILING
