@@ -16,7 +16,7 @@
 
 ## Scope
 
-**In:** topic `aliases` and `default` in `_topic.js` (part 1); `result` in `defineCommand` (part 2); diagnosing #20 (part 3); the docs, the changelog and the `1.4.0` bump (part 4).
+**In:** topic `aliases` and `default` in `_topic.js` (part 1); `result` in `defineCommand` (part 2); diagnosing #20 (part 3); the docs, the changelog and the `1.4.0` bump (part 4); four token savings from the token review of 2026-12-24 (part 5).
 
 **Out:** `ctx.invoke` through a topic alias or a topic default (it keeps taking a command id or a command alias); `art new` refusing an alias as a word (follow-up); a runtime check of results; result schemas for built-in words; TypeScript command files (#13); the audit trail changes (#21).
 
@@ -50,7 +50,8 @@ export default defineTopic({ description: 'Feature experiments', aliases: ['exp'
 3. **The default** is applied only by `dispatch` for a typed call (`run.ts`), never by `resolve` itself, so `help`, `--brief`, `--search` and `history` keep seeing a topic. When the longest match is a topic that has a `default`, the call runs that command:
    - `art db` runs `db status` with no arguments.
    - `art db --json -y` runs `db status --json -y`.
-   - `art db foo bar` (no command or sub-topic `db foo`) runs `db status foo bar`: the words after the topic become the default command's tokens (owner's choice: flags and arguments). A typo therefore reaches the default command, whose own parsing rejects an argument it does not take (exit 2), and whose `destructive` confirmation applies as usual.
+   - `art db foo bar` (no command or sub-topic `db foo`) runs `db status foo bar`: the words after the topic become the default command's tokens (owner's choice: flags and arguments). The default's own parsing rejects an argument it does not take (exit 2), and its `destructive` confirmation applies as usual.
+   - **Typo guard** (owner, 2026-12-24): when the first word after the topic is close in spelling to the last word of a command or sub-topic directly in that topic (`editDistance(word, child) <= maxSuggestDistance(word)`, the rule `suggest` uses), the call is the unknown-command error with that suggestion (`art db rset`: `Did you mean "db reset"?`), never the default. Any other word goes to the default.
    - **Help:** `--help` or `-h` anywhere before `--`, with no words after the topic (`art db --help`, `art --help db`, `art db --json -h`), and `art db help` (`help` as the last word) show the topic's help. With words after the topic, `--help` shows the default command's help (`art db foo --help` is `db status foo --help`). `art help db` shows the topic and `art help db foo` stays an unknown command (help never applies a default). `art db help foo` reaches the default (`help` is special only as the last word).
    - Everything downstream treats the call exactly as if `db status` had been typed: audit (`command: "db status"`), `--dry-run`, `--log`, the confirmation and usage errors.
 4. **A topic without a default is unchanged:** it shows its help, extra words are an unknown command, and `--log` and `--dry-run` are refused.
@@ -106,6 +107,17 @@ This is a diagnosis first, because nobody knows the cause. The most likely one i
 - **The test runs on Windows too:** the `skipIf` and `UNDIAGNOSED_GRANDCHILD_PIPE` are removed. The coordinator runs the Windows CI job twice; if it passes, the PR closes #20 as a test timing bug.
 - **If it still fails:** the start marker says which case it is (the grandchild never started, or it started and died or wrote nothing). The skip goes back with the finding recorded in #20, and the fix comes back to the owner as its own decision. This PR does not change `spawnChild`.
 
+## 5. Token savings (owner, 2026-12-24: folded into this spec)
+
+Measured on a 10-command project. Agent shells read stderr too, so what goes to stderr costs tokens.
+
+1. **`--json` stops echoing child output.** `pickExecMode` (`src/context/exec.ts`) returns `{ pipe: true, echo: 'none', keep: true }` under `--json` (`capture` and `--quiet` keep their branch first). Both child streams are still read for `tail`, `errorLines` and `--log`, and stdout stays one object. Measured: a 300-line child costs 11,383 B under `--json` today, against 81 B with `--quiet`. A person running `--json` in a terminal loses the live progress; `--log` still has it.
+2. **A smaller `tail`:** `EXEC_TAIL_LINES` goes to 20 and `EXEC_TAIL_LINE_CHARS` to 200 (`src/constants.ts`). `errorLines` (20 lines) is unchanged.
+3. **Text help states the global flags in one line, not a table,** for one command's, one built-in's and one topic's help: the section becomes `Global flags  <GLOBAL_FLAGS_TEXT>`, the string usage errors already use. The root help (`art`, `art help`) keeps the table. Measured: 480 of the 613 B of a command's `--help`.
+4. **A bug under `--json` says where it happened.** When a plain `Error` (not a `CommandError` or `UsageError`) fails a command, the failure envelope gains `at` as its last key. `at` is the first stack frame whose file is inside the commands folder, written as `<path relative to the folder that holds the commands folder>:<line>:<column>` (`commands/db/reset.js:12:5`). It is left out when no frame is in the commands folder. The text output (the dim stack) is unchanged.
+
+Tests: one per item, beside its source. Item 1 changes the mode-table cases of `exec.test.ts` for `--json`, and item 3 changes the text-help expectations of the global-flags section: those are the only existing expectations this spec edits.
+
 ## 4. Docs, changelog, release
 
 - **`AGENTS.md`:**
@@ -114,7 +126,9 @@ This is a diagnosis first, because nobody knows the cause. The most likely one i
 - **`docs/commands.md`:** the table and the topic-file section gain aliases and a default, and the `defineCommand` section gains `result` with the subset table in short.
 - **`CHANGELOG.md`:** under `## 1.4.0 (<date of the implementing commit, YYYY-MM-DD>)` (the coordinator adjusts it at merge):
   - **Added:** topic aliases and defaults, `result`.
-  - **Changed:** a broken `_topic.js` is now a warning.
+  - **Changed:** a broken `_topic.js` is now a warning; under `--json` a child's output is no longer echoed to stderr; `tail` is at most 20 lines of 200 characters; text help of a command, built-in or topic states the global flags in one line.
+  - **Added** also: `at` on the failure envelope of a bug.
+  - AGENTS.md: the `ctx.exec` bullet ("under `--json` the child's stdout goes to stderr"), the `tail` numbers and the envelope's key list (`at`) follow part 5.
   - **Breaking:** a `result` field that was passed through untouched and is not an object is now a `TypeError`, with a `docs/upgrading.md` section "Upgrading to 1.4".
 - **`package.json`:** `version` becomes `1.4.0`. The PR carries the `release` label.
 - **README:** unchanged, unless a sentence there contradicts the above.
@@ -123,12 +137,12 @@ This is a diagnosis first, because nobody knows the cause. The most likely one i
 
 - `pnpm run test:all`, `pnpm run build`, `check-exports`, `check-bin` and `check-lock` pass, and CI passes on Linux (Node 22, 24) and Windows (Node 24).
 - Every behavior in parts 1–3 has a test beside its source (CONTRIBUTING rules), including every warning text, `exp:list`, `art db foo` reaching the default, `art db --help` showing the topic, and the audit line of a default call naming the default command.
-- A project without topic aliases, defaults or `result` prints what 1.3.0 prints: every existing help, manifest and brief test passes with its expectations unedited, and one new test asserts that a fixture tree with none of them has no `aliases`, `default` or `result` key anywhere in `help --json` and `help <command> --json` (no golden copies, no snapshots).
+- A project without topic aliases, defaults or `result` prints what 1.3.0 prints: every existing help, manifest and brief test passes with its expectations unedited (except the global-flags section of text help, part 5), and one new test asserts that a fixture tree with none of them has no `aliases`, `default` or `result` key anywhere in `help --json` and `help <command> --json` (no golden copies, no snapshots).
 
 ## Decisions
 
 - **The topic default takes flags and arguments** (owner, 2026-12-24). Help words always show the topic, so the default never hides help.
 - **The result is shown and type-checked, with no runtime check** (owner, 2026-12-24).
-- **`result` only in one command's entry:** the full manifest is what an agent reads first, and it pays for every schema in it (owner's token rule).
+- **`result` only in one command's entry:** an agent reads the brief listing first and the full manifest when it wants everything, and both would pay for every schema in them; one command's entry is read only when that command is about to be called (owner's token rule).
 - **A topic alias is one word, expanded only as the first word,** like a command alias. One rule for both.
 - **A topic default is stored as the child's word and shown as the full id:** the folder can be renamed without editing `_topic.js`, and an agent reads the id it can call.
