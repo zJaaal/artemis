@@ -36,7 +36,7 @@ Global flags may be typed before or after the command name: `art --json math add
 | `art help --agents`                  | the calling contract: the "Calling a command" section of the [AGENTS.md](../AGENTS.md) of the running copy |
 | `art help --authoring`               | how to write a command and set a project up: the other two sections of that AGENTS.md                      |
 
-On the shipped `art`, `help` also lists the words the binary handles itself (`init`, `state`, `skill`, `doctor`, `history` and `new`) under **Built-in**, and `help --json` adds them as a top-level `builtins` array in the same shape as `commands`. `art help state` and `art help init` (with or without `--json`) describe them like a command, and a typo close to one suggests it. A tool published with its own bin file has no `builtins`, unless it turns auditing on (`"artemis": { "audit": true }`): then it has `builtins: ["history"]`, and the word.
+On the shipped `art`, `help` also lists the words the binary handles itself (`init`, `state`, `skill`, `agents`, `doctor`, `history` and `new`) under **Built-in**, and `help --json` adds them as a top-level `builtins` array in the same shape as `commands`. `art help state` and `art help init` (with or without `--json`) describe them like a command, and a typo close to one suggests it. A tool published with its own bin file has no `builtins`, unless it turns auditing on (`"artemis": { "audit": true }`): then it has `builtins: ["history"]`, and the word.
 
 ### The JSON contract
 
@@ -131,7 +131,7 @@ A key whose value is its default is left out of an entry: `aliases` and `example
             "dryRun": true
         }
     ],
-    "builtins": ["init", "state", "skill", "doctor", "history", "new"], // the shipped art only (a tool with auditing on: history)
+    "builtins": ["init", "state", "skill", "agents", "doctor", "history", "new"], // the shipped art only (a tool with auditing on: history)
     "globalFlags": "--help --json --yes --dry-run --quiet --log <file>",
     "more": "art help <command> --json",
     "search": "art help --search <words> --json"
@@ -341,7 +341,35 @@ Created /work/app/commands/db/reset.js
 Next: art db reset --help
 ```
 
-`art new <command words>... --description <text> [--arg <name>]... [--flag <name>]... [--destructive] [--supports-dry-run] [--json] [--quiet]` is a word of the shipped `art` that writes one command file, `<commandsDir>/<word 1>/.../<word n>.js`, creating the folders. Each word is lowercase letters, digits and dashes, and the first may not be a word of the binary (`help`, `init`, `state`, `skill`, `doctor`, `history`, `new`). `--arg <name>` adds a required argument and `--flag <name>` a boolean flag (repeat them; each is described `TODO: describe`); `--destructive` writes `destructive: true` and `--supports-dry-run` writes `dryRun: true` with a `ctx.plan` and `ctx.dryRun` block. The file is a working stub: it loads, `art <words> --help` works, and the body says where the work goes. It never overwrites anything: a file that exists, a topic folder of that name, or an earlier word that is already a command is exit `1` with nothing written. A wrong command line (a bad word, no `--description`, a reserved flag, `--yes`, `--dry-run`, `--log`) is exit `2`. Under `--json`: `{ "ok": true, "command": "new", "result": { "id": "db reset", "file": "..." }, "next": ["art db reset --help"] }`. A tool reserves nothing, so it has no `new`.
+`art new <command words>... --description <text> [--arg <name>]... [--flag <name>]... [--destructive] [--supports-dry-run] [--json] [--quiet]` is a word of the shipped `art` that writes one command file, `<commandsDir>/<word 1>/.../<word n>.js`, creating the folders. Each word is lowercase letters, digits and dashes, and the first may not be a word of the binary (`help`, `init`, `state`, `skill`, `agents`, `doctor`, `history`, `new`). `--arg <name>` adds a required argument and `--flag <name>` a boolean flag (repeat them; each is described `TODO: describe`); `--destructive` writes `destructive: true` and `--supports-dry-run` writes `dryRun: true` with a `ctx.plan` and `ctx.dryRun` block. The file is a working stub: it loads, `art <words> --help` works, and the body says where the work goes. It never overwrites anything: a file that exists, a topic folder of that name, or an earlier word that is already a command is exit `1` with nothing written. A wrong command line (a bad word, no `--description`, a reserved flag, `--yes`, `--dry-run`, `--log`) is exit `2`. Under `--json`: `{ "ok": true, "command": "new", "result": { "id": "db reset", "file": "..." }, "next": ["art db reset --help"] }`. A tool reserves nothing, so it has no `new`.
+
+When AGENTS.md or CLAUDE.md has a command listing (see `art agents`), `new` brings it up to date, prints `Updated the command listing in <file>` after the `Created` line and, under `--json`, adds `listing` (the absolute paths it changed) to the result. It never places a listing where there is none. A refresh that fails is a warning, and `new` still exits `0`.
+
+### `art agents`: the commands in AGENTS.md
+
+```console
+$ art agents
+Wrote the command listing in /work/app/AGENTS.md
+```
+
+`agents` writes the list of your commands into AGENTS.md, so an agent calls the right one without asking `help` first. It writes a marked block:
+
+```text
+<!-- art:commands (written by art: run `npx art agents` to update it, edits inside are replaced) -->
+Call the one you need directly, with `--json`; `npx art help <command> --json` gives one command in full.
+
+- `npx art db reset [--keep-uploads]` Drop the local database (destructive, --dry-run)
+- `npx art db status` Show applied and pending database migrations
+- `npx art test` Run the unit tests
+<!-- /art:commands -->
+```
+
+- One line per command. Past 40 commands it lists the topics, with the number of commands in each, and the commands that are in no topic. Commands hidden by a word of the binary are not listed.
+- The block goes after the `## Commands` pointer of `art init`, or at the end of the file. A missing AGENTS.md is created. CLAUDE.md gets the block only when it has the pointer and does not import AGENTS.md; a project whose only agent file is such a CLAUDE.md gets no AGENTS.md.
+- A second run replaces only the block, in the file's line endings; everything else is left as it is. A block with no `<!-- /art:commands -->` line is left alone, with a warning (exit `1` when there was nothing else to do).
+- The markers count at the start of a line only.
+
+`art agents [--quiet] [--json]` takes no arguments; any other flag is exit `2`. Under `--json` the result is `{ written, updated, current, broken }`, each a list of absolute paths. A tool published with `cli({ root })` has no `agents` word.
 
 ### `art skill` and `art doctor`
 
@@ -355,4 +383,4 @@ $ art doctor                                  # check the install and the projec
 
 `art skill` fills a fixed template from the manifest: frontmatter with the bin and the package description (always a quoted YAML string), how to find and call a command, a short "Writing a command" section that sends an agent to `help --authoring`, the destructive commands (with `--dry-run` where marked; the first 20, then "and N more") and up to ten examples. It has no usage line, argument or flag, and points at `help <command> --json` for those, so it never goes stale. It never overwrites a file without asking: in a terminal it asks, and otherwise it needs `--yes`.
 
-`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs, invoked ones included, all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.
+`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `listing` (the command listing of AGENTS.md and CLAUDE.md matches the commands: a warning when it is out of date, has no end marker or cannot be read, and `art agents` updates it), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs, invoked ones included, all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.

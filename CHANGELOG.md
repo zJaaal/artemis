@@ -4,6 +4,18 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+## 1.6.0 (2026-12-24)
+
+### Added
+
+- `art agents` writes the list of your commands into AGENTS.md (and CLAUDE.md), and keeps it current.
+- The `listing` check of `art doctor` says when that list is out of date or broken.
+
+### Changed
+
+- `art new` refreshes an existing command listing.
+- `agents` is a reserved word of the shipped `art`: see [Upgrading to 1.6](docs/upgrading.md#upgrading-to-16).
+
 ## 1.5.1 (2026-12-24)
 
 ### Changed

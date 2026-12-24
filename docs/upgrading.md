@@ -2,6 +2,14 @@
 
 # Upgrading
 
+## Upgrading to 1.6
+
+`1.6.0` reserves one more word (a minor release, not a major one: Artemis has no outside users yet):
+
+- **`agents` is a word of the shipped `art`.** `art agents` writes the list of your commands into AGENTS.md. A project command or topic called `agents` is hidden there, with `art doctor` reporting it: rename it. A published tool reserves nothing, so a tool's `agents` is still its own.
+
+**Nothing else to change.** A project that never runs `art agents` gets nothing new.
+
 ## Upgrading to 1.4
 
 `1.4.0` gives the field `result` a meaning (a minor release, not a major one: Artemis has no outside users yet):

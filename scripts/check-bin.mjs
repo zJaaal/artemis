@@ -281,6 +281,22 @@ try {
 
     console.log('ok   art init makes a folder a project, and its sample runs at once');
 
+    assert.equal(execute(art, ['agents'], fresh).code, 0, 'agents succeeds');
+
+    assert.match(
+        fs.readFileSync(path.join(fresh, 'AGENTS.md'), 'utf8'),
+        /<!-- art:commands[^\n]*\n[\s\S]*`npx art hello[^\n]*\n[\s\S]*<!-- \/art:commands -->/,
+        'the block of art agents lists hello'
+    );
+
+    const agentsCheck = json(execute(art, ['doctor', '--json'], fresh)).result.checks.find(
+        (check) => check.id === 'listing'
+    );
+
+    assert.equal(agentsCheck.status, 'ok', 'doctor reports the listing as ok');
+    assert.equal(agentsCheck.message, 'The command listing is up to date.');
+    console.log('ok   art agents writes the command list, and art doctor finds it up to date');
+
     // init takes no arguments: it is a fixed word of the binary, not a command.
     const withArgument = execute(art, ['init', 'somewhere', '--json'], fresh);
 

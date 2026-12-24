@@ -151,7 +151,9 @@ export default defineCommand({
 });
 ```
 
-A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `doctor` and `history` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
+`npx art agents` writes the list of your commands into AGENTS.md, so an agent calls the right one first; `art new` keeps it current.
+
+A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `agents`, `doctor`, `history` and `new` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
 
 Where `art` looks for the project, its settings, and how to ship the same CLI under your own name: [Projects and settings](https://github.com/zJaaal/artemis/blob/main/docs/project.md).
 
