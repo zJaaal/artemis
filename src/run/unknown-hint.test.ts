@@ -31,6 +31,14 @@ describe('the hint of an unknown command, surest guess first', () => {
         expect(await hintFor('db', 'pending')).toBe('Did you mean one of: "db status"?');
     });
 
+    test('a name that is both a command and a topic counts once for a prefix', async () => {
+        expect(await hintFor('depl', 'data')).toBe('Did you mean "deploy"?');
+    });
+
+    test('a one-letter alias does not hide a match by meaning', async () => {
+        expect(await hintFor('x', 'tests')).toBe('Did you mean one of: "test"?');
+    });
+
     test('a word that nothing matches gets the listing', async () => {
         expect(await hintFor('zzzzzzzz')).toBe(
             'Run "art help --json --brief" to see the commands.'

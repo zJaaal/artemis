@@ -96,7 +96,8 @@ const wordCount = (name: string): number => name.split(ID_SEPARATOR).length;
  * topic's commands all start with the topic's, so a topic could never be the only one.
  */
 function onlyPrefixed(names: readonly string[], typed: string): string | undefined {
-    const [first, ...others] = names.filter(
+    // A name that is a command and a topic, or a built-in too, is one name
+    const [first, ...others] = [...new Set(names)].filter(
         (name) => name.startsWith(typed) && wordCount(name) === wordCount(typed)
     );
 
@@ -105,14 +106,18 @@ function onlyPrefixed(names: readonly string[], typed: string): string | undefin
 
 /**
  * The name that what was typed is clearly a mistyping of: one edit away, or else the only name it
- * is the start of.
+ * is the start of. A distance as long as the last word shares nothing with it: `x` is not a typo of
+ * the alias `m`.
  */
 export const clearTypo: ClearTypoFn = (registry, name, extraNames = []) => {
     const best = closestName(registry, name, extraNames);
 
-    return best && best.distance <= CLEAR_TYPO_DISTANCE
-        ? best.name
-        : onlyPrefixed(namesOf(registry, extraNames), name);
+    const lastWord = name.split(ID_SEPARATOR).slice(-1).join(ID_SEPARATOR);
+
+    const isOneEditAway =
+        best && best.distance <= CLEAR_TYPO_DISTANCE && best.distance < lastWord.length;
+
+    return isOneEditAway ? best.name : onlyPrefixed(namesOf(registry, extraNames), name);
 };
 
 /** A command by id or by alias. */

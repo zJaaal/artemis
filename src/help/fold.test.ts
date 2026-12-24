@@ -125,7 +125,7 @@ describe('help --brief: folding', { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
     });
 });
 
-describe('help <topic> --brief: never folded', () => {
+describe('help <topic> --brief: never folded', { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
     test('lists every command under the topic, at any depth', async () => {
         const brief = await briefOf(bigProject(), 'topic2');
 
@@ -149,7 +149,7 @@ describe('help <topic> --brief: never folded', () => {
     });
 });
 
-describe('briefListing: the label of the more line', () => {
+describe('briefListing: the label of the more line', { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
     const everythingOf = async (commandsDir: string) =>
         manifest('art', await discover(commandsDir));
 

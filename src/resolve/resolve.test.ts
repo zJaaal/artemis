@@ -133,6 +133,14 @@ describe('clearTypo', () => {
         expect(clearTypo(hints, 'con')).toBe('configure');
     });
 
+    test('a name that is both a command and a topic is one name the start can give', () => {
+        expect(clearTypo(hints, 'depl')).toBe('deploy');
+    });
+
+    test('a name as far as the typed word is long is not a clear typo', () => {
+        expect(clearTypo(hints, 'x')).toBeUndefined();
+    });
+
     test('the start of two names is not a clear typo', () => {
         expect(clearTypo(hints, 'sta')).toBeUndefined();
     });
