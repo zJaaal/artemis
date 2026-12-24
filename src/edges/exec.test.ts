@@ -203,7 +203,8 @@ describe('spawnChild: how a child ends', () => {
             const result = path.join(folder, 'result');
             const started = path.join(folder, 'started');
             const grandchild = `require('node:fs').writeFileSync(process.argv[2], ''); process.stdout.on('error', () => {}); setTimeout(() => process.stdout.write('late', (error) => require('node:fs').writeFileSync(process.argv[1], error ? 'dead' : 'ok')), ${LATE_WRITE_MS})`;
-            const parent = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}, process.argv[1], process.argv[2]], { stdio: 'inherit' }); process.exit(0)`;
+            // Detached: on Windows a non-detached grandchild is killed when its Node parent exits
+            const parent = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}, process.argv[1], process.argv[2]], { stdio: 'inherit', detached: true }); process.exit(0)`;
 
             await runNode(parent, {}, [result, started]);
 
