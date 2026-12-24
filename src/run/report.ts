@@ -9,6 +9,7 @@ import {
 import { isCommandError, isExecError, isUsageError } from '../errors/errors.js';
 import type {
     ErrorReport,
+    ExitCodeOfFn,
     FailureCodeOfFn,
     FailureEnvelopeFn,
     ReportContext,
@@ -22,6 +23,10 @@ import { commandFrame } from '../utils/stack-frame.js';
 /** The exit code of a tagged error, trusted only when it is a failure code: a failed run never exits 0. */
 const failureCodeOf: FailureCodeOfFn = (value) =>
     FAILURE_CODES.find((code) => code === value) ?? EXIT_CODE.FAILED;
+
+/** The exit code a failed run ends with, for the report of an error and for its audit line. */
+export const exitCodeOf: ExitCodeOfFn = (error) =>
+    isCommandError(error) ? failureCodeOf(error.exitCode) : EXIT_CODE.FAILED;
 
 /** Splits an error into what the user sees; only a plain error (a bug) carries its stack. */
 function describeError(error: unknown): ErrorReport {
@@ -45,7 +50,7 @@ function describeError(error: unknown): ErrorReport {
         tail: isExecError(error) && error.tail.length ? error.tail : undefined,
         errorLines: isExecError(error) && error.errorLines?.length ? error.errorLines : undefined,
         showTail: isExecError(error) && error.showTail,
-        exitCode: isExpected ? failureCodeOf(error.exitCode) : EXIT_CODE.FAILED
+        exitCode: exitCodeOf(error)
     };
 }
 

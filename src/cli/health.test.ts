@@ -297,3 +297,16 @@ describe('healthChecks: commands that are gone', () => {
         ]);
     });
 });
+
+describe('healthChecks: invoked commands', () => {
+    test('counts the failing runs of a command that another one invoked', () => {
+        const invoked = times(HEALTH_FAILING_RUNS, {
+            parent: 'aaaaaaaa',
+            exitCode: EXIT_CODE.FAILED
+        });
+
+        expect(ids(checksOf([...invoked, line({ id: 'aaaaaaaa', command: 'db reset' })]))).toEqual([
+            DOCTOR_CHECK.HISTORY_FAILING
+        ]);
+    });
+});

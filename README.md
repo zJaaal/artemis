@@ -70,6 +70,7 @@ It is not for one-off scripts, it will not lower your token bill, and it is not 
 - **A confirmation stops accidents, not decisions.** An agent can pass `--yes` itself, and nothing in Artemis stops it from running a database client or `rm` directly. That is what [the permission settings](#keeping-agents-on-the-commands) are for.
 - **Agents do not write commands unless asked.** The `SKILL.md` that `art skill` writes tells agents to turn a repeated job into a command; capable models sometimes act on it after doing the same job a few times, most do not. Ask for a command when you want one.
 - **It is not a sandbox.** Commands run with your permissions, like any script. Review the ones an agent writes.
+- **Your data stays on your machine.** The audit trail is a local file, and it keeps every run exactly as it was typed, arguments included, so mind personal data and secrets in arguments. Artemis collects nothing and sends nothing anywhere. See [what the trail keeps](https://github.com/zJaaal/artemis/blob/main/docs/cli.md#what-the-trail-keeps).
 
 ## Compared with what you might use instead
 
@@ -178,6 +179,7 @@ Everything an agent needs to call a command and to write one is in [AGENTS.md](A
 - **Quiet runs.** `--quiet` hides warnings and child output; `--log <file>` keeps everything in a file and names it in the envelope, and a failed child comes back with its `tail`.
 - **A failed call says what is valid.** A usage error's `hint` is the command's usage and the global flags, and a failed child can come back with the `errorLines` its `errorPattern` matched.
 - **`art history`** shows the recorded runs of your commands, **`art skill`** writes a short `SKILL.md` from them, and **`art doctor`** says why a stale install runs and which commands keep failing.
+- **`ARTEMIS_ACTOR`** names an agent in `art history` (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
 
 ## Documentation
 

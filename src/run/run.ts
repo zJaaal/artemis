@@ -4,6 +4,7 @@ import { readAgents } from '../edges/agents-file.js';
 import { appendAuditLine } from '../edges/audit-file.js';
 import { now } from '../edges/clock.js';
 import { openLogFile } from '../edges/log-file.js';
+import { newRunId } from '../edges/run-id.js';
 import { workingDirectory } from '../edges/system.js';
 import {
     AGENTS_FILE,
@@ -19,7 +20,6 @@ import {
     DRY_RUN_EMPTY,
     DRY_RUN_HEADER,
     TABLE_INDENT,
-    AUDIT_WRITE_WARNING,
     UNKNOWN_COMMAND_MAX_IDS,
     BRIEF_LISTING_FLAGS,
     AGENTS_ADDING_HEADING,
@@ -32,7 +32,7 @@ import {
     SEARCH_FLAG,
     RESOLUTION_KIND
 } from '../constants.js';
-import { auditArgv, buildAuditLine } from '../audit/audit.js';
+import { actorOf, auditArgv } from '../audit/audit.js';
 import { discover } from '../discover/discover.js';
 import { markdownSection } from '../help/markdown.js';
 import { readSearch, wordsOf } from '../help/search.js';
@@ -54,16 +54,19 @@ import {
     usage
 } from '../help/help.js';
 import type {
+    AuditDraft,
     AuditEdges,
     AuditOutcome,
     Builtin,
     ChildHandle,
     CommandEntry,
     Executed,
+    Execution,
     GlobalFlags,
     HelpOutput,
     InvokeFn,
     ParsedCommandLine,
+    Recorder,
     SearchRead,
     Registry,
     Resolution,
@@ -76,7 +79,8 @@ import type {
 } from '../models.js';
 import { parse } from '../parse/parse.js';
 import { confirmDestructive, resolveDestructive } from './destructive.js';
-import { reportError } from './report.js';
+import { createRecorder } from './recorder.js';
+import { exitCodeOf, reportError } from './report.js';
 import { resolveWorld } from './world.js';
 import {
     findCommand,
@@ -88,7 +92,6 @@ import {
     suggest
 } from '../resolve/resolve.js';
 import { printResult } from './report.js';
-import { messageOf } from '../utils/error-message.js';
 import { flagWithoutCommand } from '../utils/flag-without-command.js';
 import { beforeTerminator, jsonRequested, quietRequested } from '../utils/terminator.js';
 
@@ -196,9 +199,67 @@ const lacksDryRun = (entry: CommandEntry, global: GlobalFlags): boolean =>
 
 const noDryRunMessage = (entry: CommandEntry): string => `${entry.id} does not support --dry-run`;
 
+/**
+ * Runs an invoked command with its own draft and plan, and writes its line when it ends. A plan
+ * step goes to its own plan and up to every caller's.
+ */
+async function executeInvoked(
+    session: Session,
+    entry: CommandEntry,
+    parsed: ParsedCommandLine,
+    argv: string[],
+    caller: Execution
+): Promise<unknown> {
+    const plan: string[] = [];
+
+    const draft: AuditDraft = {
+        recordable: true,
+        tokens: argv,
+        ran: false,
+        argv: auditArgv(argv, parsed.tokens),
+        global: parsed.global
+    };
+
+    const execution: Execution = {
+        draft,
+        addStep: (step) => {
+            plan.push(step);
+            caller.addStep(step);
+        }
+    };
+
+    const { recorder } = session;
+
+    if (recorder === undefined) {
+        return (await execute(session, entry, parsed, execution)).result;
+    }
+
+    caller.draft.isCaller = true;
+    draft.parent = caller.draft.id;
+
+    const startedAt = recorder.now();
+
+    const record = (exitCode: number, error?: unknown): void =>
+        recorder.record({ commandId: entry.id, draft, startedAt, exitCode, plan, error });
+
+    let executed: Executed;
+
+    try {
+        executed = await execute(session, entry, parsed, execution);
+    } catch (error) {
+        record(exitCodeOf(error), error);
+
+        throw error;
+    }
+
+    record(EXIT_CODE.OK);
+
+    return executed.result;
+}
+
 /** `ctx.invoke`: runs another command, which inherits --json and --yes from the caller. */
 const createInvoke =
-    (session: Session, caller: GlobalFlags): InvokeFn =>
+    (session: Session, caller: GlobalFlags, execution: Execution): InvokeFn =>
     async (id, argv = []) => {
         const target = findCommand(session.registry, id);
 
@@ -233,7 +294,7 @@ const createInvoke =
         }
 
         // What the invoked command suggests is discarded: the caller decides what comes next
-        return (await execute(session, target, { ...nested, global })).result;
+        return executeInvoked(session, target, { ...nested, global }, argv, execution);
     };
 
 /** Opens the `--log` file the first time a command of the run asks for it. An invoked command writes into the same one. */
@@ -250,8 +311,12 @@ const canAsk = (session: Session, global: GlobalFlags): boolean =>
 async function execute(
     session: Session,
     entry: CommandEntry,
-    parsed: ParsedCommandLine
+    parsed: ParsedCommandLine,
+    execution: Execution
 ): Promise<Executed> {
+    // Made now: the lines of what it invokes are written before its own, and point at it
+    execution.draft.id = session.recorder?.newRunId();
+
     await confirmDestructive({
         bin: session.bin,
         id: entry.id,
@@ -273,7 +338,7 @@ async function execute(
         global: parsed.global,
         log: session.scope.log,
         children,
-        plan: session.scope.plan,
+        addStep: execution.addStep,
         cwd: session.cwd
     });
 
@@ -283,8 +348,8 @@ async function execute(
         interactive: canAsk(session, parsed.global),
         style: session.style,
         registry: session.registry,
-        invoke: createInvoke(session, parsed.global),
-        plan: session.scope.plan,
+        invoke: createInvoke(session, parsed.global, execution),
+        addStep: execution.addStep,
         bin: session.bin,
         next,
         exec,
@@ -293,7 +358,7 @@ async function execute(
 
     try {
         // From here on the command is running: a refused or declined confirmation never got this far
-        session.state.audit.ran = true;
+        execution.draft.ran = true;
 
         const result = await entry.definition.run({ args: parsed.args, flags: parsed.flags, ctx });
 
@@ -648,7 +713,12 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         });
     }
 
-    const { result, next } = await execute(session, target.entry, parsed);
+    const { result, next } = await execute(session, target.entry, parsed, {
+        draft: session.state.audit,
+        addStep: (step) => {
+            session.scope.plan.push(step);
+        }
+    });
 
     if (session.wantsJson) {
         printResult(
@@ -666,51 +736,50 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
     return EXIT_CODE.OK;
 }
 
-/** The append and the clock of a run: the real ones, unless a test gave others. */
+/** The append, the clock and the ids of a run: the real ones, unless a test gave others. */
 const auditEdgesOf = (options: RunOptions): AuditEdges => ({
     append: appendAuditLine,
     now,
+    newRunId,
     ...options.audit
 });
 
+/** The recorder of a run, or none when `run()` was given no audit file. */
+function recorderFor(options: RunOptions, world: World, quiet: boolean): Recorder | undefined {
+    if (options.auditFile === undefined) {
+        return undefined;
+    }
+
+    return createRecorder({
+        file: options.auditFile,
+        edges: auditEdgesOf(options),
+        actor: actorOf(world.env),
+        quiet,
+        io: world.io,
+        style: world.style
+    });
+}
+
 /**
- * Writes the audit line of a run, the last thing it does: after the result is printed and the log
- * is closed, so a slow disk never delays it. It records a resolved project command only, and only
- * when `run()` was given a file. A failed write is a warning, never a change of the result.
+ * Writes the line of the typed call, the last thing a run does: after the result is printed and the
+ * log is closed, so a slow disk never delays it (the lines of invoked commands are written when
+ * each ends). It records a resolved project command only.
  */
-function recordAudit(
-    options: RunOptions,
-    world: World,
-    state: RunState,
-    outcome: AuditOutcome
-): void {
+function recordAudit(recorder: Recorder | undefined, state: RunState, outcome: AuditOutcome): void {
     const { commandId, audit } = state;
 
-    if (options.auditFile === undefined || !audit.recordable || commandId === undefined) {
+    if (recorder === undefined || !audit.recordable || commandId === undefined) {
         return;
     }
 
-    const edges = auditEdgesOf(options);
-
-    const line = buildAuditLine({
+    recorder.record({
         commandId,
         draft: audit,
         startedAt: outcome.startedAt,
-        endedAt: edges.now(),
         exitCode: outcome.code,
         plan: outcome.plan,
-        error: outcome.error === undefined ? undefined : messageOf(outcome.error)
+        error: outcome.error
     });
-
-    try {
-        edges.append(options.auditFile, JSON.stringify(line));
-    } catch (error) {
-        if (!outcome.quiet) {
-            world.io.stderr.write(
-                `${world.style.yellow('warning:')} ${AUDIT_WRITE_WARNING} ${options.auditFile}: ${messageOf(error)}\n`
-            );
-        }
-    }
 }
 
 /**
@@ -730,6 +799,7 @@ export const run: RunCliFn = async (argv, options) => {
 
     const scope: RunScope = { plan: [] };
     const startedAt = auditEdgesOf(options).now();
+    const recorder = recorderFor(options, world, quietRequested(argv));
     let code: number = EXIT_CODE.FAILED;
     let failed: unknown;
 
@@ -743,7 +813,15 @@ export const run: RunCliFn = async (argv, options) => {
         }
 
         code = await dispatch(
-            { ...world, registry, wantsJson, state, builtins: options.builtins, scope },
+            {
+                ...world,
+                registry,
+                wantsJson,
+                state,
+                builtins: options.builtins,
+                scope,
+                recorder
+            },
             argv
         );
 
@@ -776,12 +854,6 @@ export const run: RunCliFn = async (argv, options) => {
             );
         }
 
-        recordAudit(options, world, state, {
-            startedAt,
-            code,
-            error: failed,
-            plan: scope.plan,
-            quiet: quietRequested(argv)
-        });
+        recordAudit(recorder, state, { startedAt, code, error: failed, plan: scope.plan });
     }
 };

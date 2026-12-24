@@ -208,6 +208,56 @@ describe('art history: the filter', () => {
     });
 });
 
+describe('art history: invoked runs', () => {
+    const invoking = (): string => {
+        const root = newProject();
+
+        writeTrail(root, [
+            line({ time: 't2', command: 'db reset', parent: 'w' }),
+            line({ time: 't1', command: 'greet', id: 'w' })
+        ]);
+
+        return root;
+    };
+
+    test('text hides them and counts them on their caller', async () => {
+        expect((await art(['history'], invoking())).out).toBe('t1  greet  exit 0  (1 invoked)\n');
+    });
+
+    test('--all shows them indented under their caller', async () => {
+        expect((await art(['history', '--all'], invoking())).out).toBe(
+            't1  greet  exit 0  (1 invoked)\n  t2  db reset  exit 0\n'
+        );
+    });
+
+    test('--all --json returns every line, newest first, with no count', async () => {
+        const out = (await art(['history', '--all', '--json'], invoking())).out;
+
+        expect(entriesOf(out)).toEqual([
+            line({ time: 't2', command: 'db reset', parent: 'w' }),
+            line({ time: 't1', command: 'greet', id: 'w' })
+        ]);
+    });
+
+    test('the command words list an invoked run flat', async () => {
+        expect((await art(['history', 'db', 'reset'], invoking())).out).toBe(
+            't2  db reset  exit 0\n'
+        );
+    });
+
+    test('--session filters, and text never prints the session', async () => {
+        const root = newProject();
+
+        writeTrail(root, [line({ time: 't1', session: 'one' }), line({ time: 't2' })]);
+
+        expect((await art(['history', '--session', 'one'], root)).out).toBe('t1  greet  exit 0\n');
+    });
+
+    test.each(['--by', '--by=', '--session'])('%s with no value is exit 2', async (flag) => {
+        expect((await art(['history', flag], newProject())).code).toBe(EXIT_CODE.USAGE);
+    });
+});
+
 describe('art history: a word of the shipped binary', () => {
     test('is listed under builtins', async () => {
         const result = JSON.parse((await art(['help', '--json'], newProject())).out).result;
