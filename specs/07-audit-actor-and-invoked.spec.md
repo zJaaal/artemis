@@ -28,55 +28,76 @@ The trail answers "what ran, when, with which arguments, confirmed or not". It c
 
 ## 1. Who ran it: `by`
 
-**The value** is worked out once per run by a pure `actorOf(env): Actor | undefined` (in `src/audit/audit.ts`, `Actor = { by: string; byGuessed?: true }` in models.ts). `env` is the one the run already resolves (`RunOptions.env`, else `process.env`, as `src/run/world.ts` does). The first rule that matches wins:
+**The value** is worked out once per run by a pure `actorOf(env): Actor | undefined` in `src/audit/audit.ts` (`Actor = { by: string; byGuessed?: true }` in models.ts). `env` is the one the run resolves (`RunOptions.env`, else `process.env`); `Environment` (`src/run/world.ts`) gains `env` so the run can pass it. The first rule that matches wins. An empty value counts as unset, and values match exactly, case included:
 
 | # | When | Line gets |
 | --- | --- | --- |
-| 1 | `ARTEMIS_ACTOR` holds something after trimming | `by: <that value>`, cut to `AUDIT_ACTOR_MAX_LENGTH` (64) characters |
+| 1 | `ARTEMIS_ACTOR` holds something after trimming | `by: <trimmed value>`, cut to `AUDIT_ACTOR_MAX_LENGTH` (64) characters |
 | 2 | `CLAUDECODE` is `1` | `by: "claude-code", byGuessed: true` |
 | 3 | `GITHUB_ACTIONS` is `true` | `by: "github-actions", byGuessed: true` |
-| 4 | `CI` is set and not `false` or `0` | `by: "ci", byGuessed: true` |
+| 4 | `CI` is set and is not `false` or `0` | `by: "ci", byGuessed: true` |
 | — | none | no `by` and no `byGuessed` |
 
-- **The markers** are one `as const` table in `src/constants.ts` (`AUDIT_ACTOR_MARKERS`: variable, the value that matches, actor name), read in order. The variable name `ARTEMIS_ACTOR` is a constant too.
-- **On the line,** `by` (and `byGuessed`) come right after `command`. Every line of the run carries the same actor, invoked ones included.
-- **`art history --by <actor>`** keeps the lines whose `by` equals it exactly, guessed or not. `--by` takes a value like `--limit` (`--by x` or `--by=x`), and a missing value is a usage error (exit 2). It combines with the command words and `--limit`. `readHistory(file, { command, limit, by })` gains the same option.
-- **Text `history`** prints the actor after the command, with a trailing `?` when guessed: `… dotcms prune  hefesto  exit 0  --yes`, `… db reset  claude-code?  exit 1`. A line without `by` prints as in 1.4.0.
+- **The markers** are one `as const` table in `src/constants.ts` (`AUDIT_ACTOR_MARKERS`), read in order. A row is `{ variable, actor, is: value }` or `{ variable, actor, isNot: values }` (row 4: `isNot: ['false', '0']`). `ARTEMIS_ACTOR` is a constant too.
+- **On the line,** `by` and `byGuessed` come right after `command`. Every line of a run carries the same actor, invoked lines included.
+- **`art history --by <actor>`** is a filter: it keeps the lines whose `by` equals the value, guessed or not. The value is trimmed and cut like `ARTEMIS_ACTOR`, so a long name still matches itself. It takes a value like `--limit` (`--by x` or `--by=x`); a missing or empty value is a usage error (exit 2). `readHistory(file, { command, limit, by, all })` gains `by` and `all`.
+- **Text `history`** prints the actor after the command, with a trailing `?` when guessed:
+  - `… dotcms prune  hefesto  exit 0  --yes`
+  - `… db reset  claude-code?  exit 1`
+
+  A line without `by` prints as in 1.4.0.
 
 ## 2. Invoked commands get their own line
 
-- **Recorded:** a command run through `ctx.invoke` that got as far as `execute` (its words parsed and its id resolved) is recorded when it ends, through the same `recordAudit` path, to the same `auditFile`. That covers a refused confirmation (`ran: false`), a dry run (with the `plan` steps it added) and a failure (`error`). An invoke that throws before that (unknown id, bad arguments, `--help`, `--log`, `--dry-run` refused) gets no line of its own; the caller's line carries the error, as today.
-- **What the line holds:**
+- **One recorder per run.** `run()` builds a recorder (file, edges, actor, quiet) and puts it on the `Session`, so both a typed call and `ctx.invoke` write through it. `AuditEdges` gains `newRunId` (new edge `src/edges/run-id.ts`: `AUDIT_ID_LENGTH` (8) hexadecimal characters), next to `append` and `now`.
+- **What gets recorded:** a command run through `ctx.invoke` that reaches `execute` gets a line when it ends. That covers a refused confirmation (`ran: false`), a dry run and a failure (`error`). An invoke that throws before `execute` (unknown id, bad arguments, `--help`, `--log`, `--dry-run` refused) gets no line; the caller's line carries the error, as today.
+- **Each invoke's own state.** Each invoke gets its own `AuditDraft` and its own plan array, passed to `execute`. Nothing is shared with the caller's draft. A plan step goes to the invoke's array and to every caller's array above it, so a caller's plan is exactly what 1.4.0 records and concurrent invokes (`Promise.all`) never mix.
+- **The line:**
+  - `time`: the clock when `execute` starts (after parsing), so a confirmation wait is in `ms`.
   - `command`: the invoked id.
-  - `argv`: the words given to `invoke`, without global flags (`auditArgv`, as for a typed call).
-  - `dryRun` and `yes`: the effective values after inheriting from the caller.
-  - `exitCode`: `0`, or the code the thrown error would give (`exitCodeOf`, as for a typed call).
-  - `ms`.
+  - `argv`: the words given to `invoke`, without global flags (`auditArgv`).
+  - `dryRun` and `yes`: the values after inheriting from the caller.
+  - `exitCode`: `0`, or `exitCodeOf(error)`. That is a new pure export of `src/run/report.ts`, extracted from `failureCodeOf`, which `describeError` uses too.
+  - `ms`, `plan` (dry run only) and `error`.
 - **Linking them:**
-  - A line that invoked something gains `id`: 8 hexadecimal characters from a new edge, `newRunId()` in `src/edges/`, made when the run starts. It is written only when the run invoked at least one command.
-  - Each invoked line gains `parent`: the `id` of the run that invoked it.
-  - An invoke inside an invoke chains: its `parent` is the inner caller, which then gets its own `id`.
-- **Order in the file:** an invoked run ends first, so its line is appended before its caller's. Readers sort (part 3).
-- **`doctor`'s health checks** read every line, invoked ones included, as runs of their command: a step that keeps failing inside `wait` now shows as failing. The checks keep their meaning; they see more runs.
+  - A run becomes a caller when one of its invokes reaches `execute`. A caller's line gains `id`, made when the run starts.
+  - Each invoked line gains `parent`, the caller's `id`.
+  - A chained invoke's `parent` is its inner caller, which gets its own `id`.
+  - A run that invoked nothing has no `id`.
+- **When lines are written:**
+  - An invoked line is appended when its invoke ends, which is before the caller's result is printed. Only the typed call's line keeps "after the result".
+  - A failed write warns once per run, not once per line.
+  - The `recordAudit` comment, `docs/cli.md` and `docs/run.md` say this.
+- **`doctor`'s health checks** read invoked lines as runs of their command, so a step that keeps failing inside `wait` shows as failing. AGENTS.md's doctor bullet says "their last 3 runs, invoked ones included".
 
 ## 3. `art history`: order and shape
 
-- **Newest first by `time`** (the start). Lines with the same `time` keep their reverse file order. `selectHistory` sorts; the file stays append-only.
-- **By default, only lines without `parent`.** A line whose run invoked others shows how many in text (`… dotcms wait  exit 1  (3 invoked)`). `--json` gives the same lines, with `id` and no extra count key, since `id` is the link.
-- **`--all`** adds the invoked lines.
-  - **Text:** each invoked line sits under its caller, indented two spaces per level, in start order (oldest first under the caller). An invoked line whose caller is not in the listing (cut by `--limit`, or the caller line is missing) is listed on its own, unindented.
-  - **`--json`:** every line, flat, newest first, each with its `id`/`parent`.
-  - **`--limit`:** counts top-level lines only. Their invoked lines come with them.
-- **Command words** (`art history flags apply`) match every line of that command, invoked or not, without `--all`: asking for a command means its runs, however they were started. These lines are listed flat.
-- **`readHistory`** gains `all?: boolean` with the same meaning. `HistoryRead` keeps its shape.
+- **One pure selection,** `historyRows(entries, selection): HistoryRow[]` in `src/cli/history.ts` (`HistoryRow = { entry, depth, invoked }` in models.ts). The text prints rows. `readHistory` and `--json` return only the entries, flat, and `HistoryRead` keeps its shape.
+- **Order:** newest first by `time`, compared as strings (ISO UTC, and tests may use any string). Top-level lines with the same `time` keep reverse file order. Lines under one caller go oldest first, and ties keep file order.
+- **Top-level** means a line with no `parent`, or an orphan: a line whose `parent` matches no `id` in the file (the caller was killed, is still running, or rotated away). Orphans show in the default view, flat, and count toward `--limit` like any top-level line.
+- **Default:** top-level lines only.
+  - `invoked` counts the direct children found in the whole file.
+  - Text adds `(n invoked)` at the end of the line, after the arguments, when it is above 0. That happens in every view.
+  - `--json` adds no count key; `id` is the link.
+- **`--all`** adds the children of each listed top-level line.
+  - Text indents them two spaces per level.
+  - `--json` returns every line, flat, newest first.
+  - `--limit` counts top-level lines; a listed line brings its children, and a cut line takes its children with it.
+- **Command words** (`art history flags apply`) list every line of that command, invoked or not, flat. Each line counts toward `--limit`, and `--all` has no effect.
+- **`--by`** only filters. Without `--all`, children stay hidden.
 
 ## 4. Docs, changelog, release
 
-- **`AGENTS.md`:**
-  - The `art history` bullet (Running the CLI) names `by`, `byGuessed`, `--by`, `--all`, `id`/`parent`, and that the list is newest first by start time.
-  - One sentence for whoever runs agents: "Set `ARTEMIS_ACTOR` in an agent's environment (a session, a CI job, an orchestrator's worker) to name it in the trail."
-  - In "Calling a command", the `art history` bullet mentions `--by`.
-- **`docs/cli.md`:** the history section follows the same changes, with a short table of the markers.
+- **`AGENTS.md`** ("Calling a command" is printed by `help --agents` under a 5 KB cap, so it gets only a few words):
+  - **"Running the CLI":**
+    - The `art history` bullet names `by`, `byGuessed`, `--by`, `--all`, `id`/`parent`, invoked lines, and the order by start time.
+    - One sentence for whoever runs agents: "Set `ARTEMIS_ACTOR` in an agent's environment (a session, a CI job, an orchestrator's worker) to name it in the trail."
+    - One sentence on what it is not: "`by` is a label for agents that cooperate, not proof: anything that runs as you can set the variable or edit the file. A trail that must resist tampering needs a signer or a remote log the agent cannot reach."
+    - The `art doctor` bullet says invoked runs count.
+  - **"Calling a command":** the `art history` bullet gains `[--by <actor>]`.
+- **`src/cli/constants.ts` and `src/cli/history.ts`:** `HISTORY_USAGE_LINE`, `HISTORY_HELP`, the `history` entry of `BUILTINS` (help --json) and the "history takes …" hint gain `--by` and `--all`.
+- **`docs/run.md`:** what is recorded (invoked lines, when they are written), and the `by`/`all` options of `readHistory`.
+- **`docs/cli.md`:** the history section follows the same changes, with a short table of the markers. Two sentences there change: the one after the sample line, which says a command run through `ctx.invoke` is not recorded, and the one that says a failed write warns once.
 - **`CHANGELOG.md`:** `## 1.5.0 (<date of the implementing commit>)`, with the coordinator adjusting it at merge.
   - **Added:** `by`/`byGuessed`, `--by`, a line per invoked command with `id`/`parent`, `--all`.
   - **Changed:** `history` sorts by start time and hides invoked lines unless `--all` or a command is named; doctor's health checks count invoked runs.
@@ -87,24 +108,33 @@ The trail answers "what ran, when, with which arguments, confirmed or not". It c
 
 - `pnpm run test:all` (with the local `bench/` and `.orchestration/` set aside), build, `check-exports`, `check-bin` and `check-lock` pass. CI passes on Linux and Windows.
 - **Tests beside their source,** one case each:
-  - **Actor:** each row of the actor table; trimming and the 64-character cut; `ARTEMIS_ACTOR` winning over a marker.
+  - **Actor:** the actor rows as a `test.each` with named rows and written-out expected values; `CI=false` and an empty `CI`; a blank `ARTEMIS_ACTOR` falling through to a marker; trimming and the 64-character cut; `ARTEMIS_ACTOR` winning over a marker.
   - **Invoked lines:**
     - one line per invoked command, with `parent` equal to the caller's `id`;
     - no `id` on a run that invoked nothing;
     - a chained invoke;
-    - an invoked dry run carries its own plan steps;
+    - an invoked dry run carries its own steps;
+    - two concurrent invoked dry runs keep their own plans, and the caller's plan is unchanged;
     - an invoked refusal has `ran: false`;
-    - an invoke that fails parsing gets no line.
-  - **`history`:**
-    - sorting by `time`, and the tie rule;
-    - the default hides invoked lines, and `(n invoked)` is shown;
-    - `--all` in text (indentation, an orphan listed flat) and in JSON;
-    - `--limit` with `--all`;
-    - command words matching invoked lines;
-    - `--by`, guessed and declared;
-    - `--by` with no value (exit 2).
+    - an invoked failure carries its `exitCode` and `error`;
+    - inherited `yes`;
+    - an invoked line carries the actor;
+    - an invoke that fails parsing gets no line and makes no caller;
+    - one warning per run when writes fail;
+    - the `newRunId` edge.
+  - **`history` and `readHistory`:**
+    - sorting by `time` as strings, and the tie rules;
+    - the default hides children but shows orphans;
+    - `(n invoked)`;
+    - `--all` in text (indentation) and in JSON;
+    - `--limit` with `--all`, and a cut caller taking its children;
+    - command words listing invoked lines flat;
+    - `--by` and `--by=x`, guessed and declared, and a long value matching its cut;
+    - `--by` with no value and `--by=` (exit 2);
+    - `readHistory` with `by` and with `all`.
   - **Health:** counts a failing invoked command.
-- **Unchanged output:** with no actor set and no invoke, the line written and `art history` output equal 1.4.0's, so existing audit and history expectations stay unedited. The one exception is a test that relied on file order where `time` differs; name it if there is one.
+- **Tests that assert whole lines** pass their own `env`, so a run under Claude Code or CI does not add `by`.
+- **Unchanged output:** with no actor and no invoke, the line written and `art history` equal 1.4.0's, and existing expectations stay unedited. The one intended flip is `src/cli/audit.test.ts` "a command run through ctx.invoke is not a separate line", which now asserts the opposite.
 
 ## Decisions
 
