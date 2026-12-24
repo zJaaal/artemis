@@ -31,6 +31,13 @@ describe('a typed call of a topic with a default', () => {
         });
     });
 
+    test('a short argument is not a typo of a short command', async () => {
+        expect(envelope(await call('db', '5', '--json'))).toMatchObject({
+            command: 'db status',
+            result: { args: { first: '5' } }
+        });
+    });
+
     test('a topic alias reaches the default too', async () => {
         expect(envelope(await call('data', '--json')).command).toBe('db status');
     });

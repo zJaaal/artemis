@@ -94,7 +94,10 @@ function closeChild(registry: Registry, topicId: string, word: string): string |
         .map(({ id, child }) => ({ id, score: editDistance(word, child) }))
         .sort((a, b) => a.score - b.score);
 
-    return best && best.score <= maxSuggestDistance(word) ? best.id : undefined;
+    // A distance as long as the word shares nothing with the child: `5` is not a typo of `up`
+    const isTypo = best && best.score <= maxSuggestDistance(word) && best.score < word.length;
+
+    return isTypo ? best.id : undefined;
 }
 
 /** The words of a topic id in place of a topic alias typed first: `exp list` is `experiments list`. */
