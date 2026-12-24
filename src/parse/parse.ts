@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-import { ERROR_SENTENCE_SEPARATOR, GLOBAL_FLAGS } from '../constants.js';
+import { ERROR_SENTENCE_SEPARATOR, GLOBAL_FLAGS, CHOICE_SUBJECT } from '../constants.js';
 import { UsageError } from '../errors/errors.js';
 import { messageOf } from '../utils/error-message.js';
 import type {
@@ -83,7 +83,13 @@ function readArg(arg: ArgDefinition, positional: string | undefined, usage: stri
         });
     }
 
-    checkChoice({ kind: 'argument', name: arg.name, value, choices: arg.choices, usage });
+    checkChoice({
+        kind: CHOICE_SUBJECT.ARGUMENT,
+        name: arg.name,
+        value,
+        choices: arg.choices,
+        usage
+    });
 
     return value;
 }
@@ -104,7 +110,7 @@ function checkFlagChoices(definitions: FlagDefinitions, values: ParsedValues, us
     Object.entries(definitions).forEach(([name, flag]) => {
         [values[name]].flat().forEach((value) =>
             checkChoice({
-                kind: 'value for flag',
+                kind: CHOICE_SUBJECT.FLAG_VALUE,
                 name: `--${name}`,
                 value,
                 choices: flag.choices,

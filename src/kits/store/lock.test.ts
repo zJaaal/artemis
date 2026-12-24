@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { CommandError } from '../../errors/errors.js';
+import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS } from '../../test/constants.js';
 import { createFakeLockEdges, FAKE_PID } from '../../test/lock-edges.js';
 import { createTempFolders } from '../../test/temp.js';
 import { thrownBy } from '../../test/thrown.js';
@@ -19,10 +20,7 @@ import { withLockSync } from './lock.js';
 const folders = createTempFolders();
 
 /** Opaque process ids: one that is alive, one that is gone, one that races us. */
-const HOLDER_PID = 4242;
-const DEAD_PID = 999_999;
 const COMPETITOR_PID = 5151;
-const SHORT_TIMEOUT_MS = 100;
 const PATIENT_TIMEOUT_MS = 2000;
 const AN_HOUR_MS = 3_600_000;
 
@@ -380,7 +378,11 @@ describe('withLockSync: reentrancy', () => {
 describe('withLockSync: a document lock never has a label', () => {
     test('is exactly the pid and the token', () => {
         const file = path.join(folders.make('artemis-doc-lock-'), 'steps');
-        const { edges } = createFakeLockEdges({ isProcessAlive: () => false, timeoutMs: 100 });
+
+        const { edges } = createFakeLockEdges({
+            isProcessAlive: () => false,
+            timeoutMs: SHORT_TIMEOUT_MS
+        });
 
         expect(
             withLockSync(file, () => fs.readFileSync(`${file}${LOCK_SUFFIX}`, 'utf8'), edges)

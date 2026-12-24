@@ -10,7 +10,8 @@ import {
     MANIFEST_FILE,
     NODE_MODULES,
     SCOPE_FOLDER_PREFIX,
-    SCOPE_PREFIX
+    SCOPE_PREFIX,
+    CLI_ROUTE
 } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
 import type {
@@ -76,7 +77,9 @@ const isTheProject = (
     isFolder: IsFolderFn,
     route: CliRoute
 ): boolean =>
-    route === 'own' ? hasToolIdentity(manifest) : isProjectOfAPerson(dir, manifest, isFolder);
+    route === CLI_ROUTE.OWN
+        ? hasToolIdentity(manifest)
+        : isProjectOfAPerson(dir, manifest, isFolder);
 
 function searchUpwards(
     dir: string,
@@ -96,7 +99,7 @@ function searchUpwards(
     }
 
     // A tool installed by npm is its own package whatever its package.json holds: never look past it.
-    if (route === 'own' && isInstalledPackageRoot(dir)) {
+    if (route === CLI_ROUTE.OWN && isInstalledPackageRoot(dir)) {
         return read ? { root: dir, manifest: read.manifest } : undefined;
     }
 
@@ -181,7 +184,7 @@ export const resolveBinName: ResolveBinNameFn = (config, manifest, route) => {
         return config.bin;
     }
 
-    return (route === 'own' ? ownBinName(manifest) : undefined) ?? DEFAULT_BIN_NAME;
+    return (route === CLI_ROUTE.OWN ? ownBinName(manifest) : undefined) ?? DEFAULT_BIN_NAME;
 };
 
 /** The settings of a project: where its commands are (absolute) and what to call the CLI. */
@@ -204,7 +207,7 @@ export const resolveStateDir: ResolveStateDirFn = (project) =>
 
 /** What to do when no project is found: the end user can create one, the author of a tool must declare its bin. */
 export const noProjectError: NoProjectErrorFn = (start, route) =>
-    route === 'own'
+    route === CLI_ROUTE.OWN
         ? new CommandError(`No ${MANIFEST_FILE} with a "bin" field found from ${start} upwards`, {
               hint: `A published tool is found through the ${MANIFEST_FILE} that declares its "bin" (npm needs it to create the command anyway). If you maintain this tool, declare "bin" there and ship a ${DEFAULT_COMMANDS_FOLDER}/ folder in the package (see "files" in ${MANIFEST_FILE}).`
           })
@@ -220,7 +223,7 @@ export const noProjectError: NoProjectErrorFn = (start, route) =>
  */
 export const resolveAuditFile: ResolveAuditFileFn = (project, route) => {
     const audit = readConfig(project)[AUDIT_CONFIG_KEY];
-    const isOn = route === 'own' ? audit === true : audit !== false;
+    const isOn = route === CLI_ROUTE.OWN ? audit === true : audit !== false;
 
     return isOn ? path.join(resolveStateDir(project), AUDIT_FILE_NAME) : undefined;
 };

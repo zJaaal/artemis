@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { STORE_INDENT_SPACES } from '../kits/store/constants.js';
 import type { StateProjectOptions } from './models.js';
 
 /**
@@ -22,7 +23,8 @@ export const makeStateProject = (
     );
 
     Object.entries(documents).forEach(([name, value]) => {
-        const text = typeof value === 'string' ? value : JSON.stringify(value, null, 4);
+        const text =
+            typeof value === 'string' ? value : JSON.stringify(value, null, STORE_INDENT_SPACES);
 
         fs.writeFileSync(path.join(folder, `${name}.json`), text);
     });

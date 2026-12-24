@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { CommandError } from '../../errors/errors.js';
+import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS, TEN_MINUTES_MS } from '../../test/constants.js';
 import { FAKE_PID, createFakeLockEdges } from '../../test/lock-edges.js';
 import { createTempFolders } from '../../test/temp.js';
 import { LOCK_SUFFIX, NAMED_LOCK_POLL_MS } from './constants.js';
@@ -13,10 +14,6 @@ import type { LockHolder } from './models.js';
 const folders = createTempFolders();
 
 /** Opaque process ids: one that is alive, one that is gone. */
-const HOLDER_PID = 4242;
-const DEAD_PID = 999_999;
-const SHORT_TIMEOUT_MS = 100;
-const MINUTES_OF_WAITING_MS = 600_000;
 const POLL_MS = 50;
 const WAITS_BEFORE_RELEASE = 3;
 /** Short polls, so a lock with no pid yet is still inside its grace period when the wait gives up. */
@@ -172,13 +169,13 @@ describe('withLockAsync: another process holds the lock', () => {
     });
 
     test('without a timeout it waits as long as it takes, past the lock timeout of the edges', async () => {
-        const { file, edges } = heldBySomeoneElse(MINUTES_OF_WAITING_MS / NAMED_LOCK_POLL_MS);
+        const { file, edges } = heldBySomeoneElse(TEN_MINUTES_MS / NAMED_LOCK_POLL_MS);
 
         expect(await withLockAsync(file, () => 'got it', edges)).toBe('got it');
     });
 
     test('gives up after timeoutMs, naming the file and the holder', async () => {
-        const { file, edges } = heldBySomeoneElse(MINUTES_OF_WAITING_MS);
+        const { file, edges } = heldBySomeoneElse(TEN_MINUTES_MS);
 
         await expect(
             withLockAsync(file, () => 'never', edges, {
@@ -189,7 +186,7 @@ describe('withLockAsync: another process holds the lock', () => {
     });
 
     test('the timeout is a CommandError whose hint says which file to delete', async () => {
-        const { file, lock, edges } = heldBySomeoneElse(MINUTES_OF_WAITING_MS);
+        const { file, lock, edges } = heldBySomeoneElse(TEN_MINUTES_MS);
 
         const failure = withLockAsync(file, () => 'never', edges, {
             timeoutMs: SHORT_TIMEOUT_MS,
@@ -204,7 +201,7 @@ describe('withLockAsync: another process holds the lock', () => {
     });
 
     test('a lock it did not take is left alone when it gives up', async () => {
-        const { file, lock, edges } = heldBySomeoneElse(MINUTES_OF_WAITING_MS);
+        const { file, lock, edges } = heldBySomeoneElse(TEN_MINUTES_MS);
 
         await withLockAsync(file, () => 'never', edges, {
             timeoutMs: SHORT_TIMEOUT_MS,

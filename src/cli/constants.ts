@@ -1,3 +1,4 @@
+import { FLAG_TYPE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
 import type { Builtin } from '../models.js';
 
 /** A word the shipped `art` handles itself, like `help`: it makes a folder a project. */
@@ -116,6 +117,8 @@ export const SKILL_WRITE_HINT = 'Give --write the path of a file, in a folder th
 
 /** `history` shows what the audit trail recorded: the newest runs of project commands first. */
 export const HISTORY_WORD = 'history';
+/** The fewest runs `--limit` may ask for. */
+export const HISTORY_MIN_LIMIT = 1;
 /** What `--limit` takes: a whole number, 1 or more. */
 export const POSITIVE_INTEGER = /^[1-9]\d*$/;
 export const HISTORY_USAGE_LINE = `${HISTORY_WORD} [command words]... [--limit <n>] [--json] [--quiet]`;
@@ -136,8 +139,7 @@ export const HISTORY_FLAGS = {
 
 export const HISTORY_SHADOW_WARNING =
     'This project has a command or topic called "history", and the history word of this binary hides it: it cannot be run through here. Rename it.';
-export const HISTORY_LIMIT_HINT =
-    'Give --limit a whole number of runs, 1 or more: history --limit 5';
+export const HISTORY_LIMIT_HINT = `Give --limit a whole number of runs, ${HISTORY_MIN_LIMIT} or more: history --limit 5`;
 export const NOTHING_RECORDED = 'Nothing recorded yet.';
 export const HISTORY_DRY_RUN_TEXT = 'dry run';
 export const HISTORY_LIMIT_PREFIX = `${HISTORY_FLAGS.limit}=`;
@@ -218,7 +220,7 @@ export const BUILTINS: readonly Builtin[] = [
         args: [{ name: 'doc', description: 'The document to show or reset' }],
         flags: {
             reset: {
-                type: 'boolean',
+                type: FLAG_TYPE.BOOLEAN,
                 description: 'Delete the document so the app starts again from its defaults'
             }
         },
@@ -231,7 +233,7 @@ export const BUILTINS: readonly Builtin[] = [
         args: [],
         flags: {
             write: {
-                type: 'string',
+                type: FLAG_TYPE.STRING,
                 description: 'Write the file here instead of printing it'
             }
         },
@@ -254,7 +256,7 @@ export const BUILTINS: readonly Builtin[] = [
         ],
         flags: {
             limit: {
-                type: 'string',
+                type: FLAG_TYPE.STRING,
                 description: `How many runs to show (default ${HISTORY_DEFAULT_LIMIT})`
             }
         },
@@ -273,17 +275,24 @@ export const BUILTINS: readonly Builtin[] = [
         ],
         flags: {
             description: {
-                type: 'string',
+                type: FLAG_TYPE.STRING,
                 description: 'What the command does, one line (required)'
             },
             arg: {
-                type: 'string',
+                type: FLAG_TYPE.STRING,
                 multiple: true,
                 description: 'A required argument (repeatable)'
             },
-            flag: { type: 'string', multiple: true, description: 'A boolean flag (repeatable)' },
-            destructive: { type: 'boolean', description: 'Mark it destructive' },
-            'supports-dry-run': { type: 'boolean', description: 'Mark it as honoring --dry-run' }
+            flag: {
+                type: FLAG_TYPE.STRING,
+                multiple: true,
+                description: 'A boolean flag (repeatable)'
+            },
+            destructive: { type: FLAG_TYPE.BOOLEAN, description: 'Mark it destructive' },
+            'supports-dry-run': {
+                type: FLAG_TYPE.BOOLEAN,
+                description: 'Mark it as honoring --dry-run'
+            }
         },
         examples: [
             `${NEW_WORD} hello --description "Say hello"`,
@@ -304,8 +313,12 @@ export const USAGE_PREFIX = 'Usage: ';
 export const WORD_NAMES: readonly string[] = BUILTINS.map((builtin) => builtin.id);
 
 /** How `doctor` lays out a check in text: the status label, the id padded to the longest, the fix under it. */
-export const DOCTOR_STATUS_LABEL = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' } as const;
-export const DOCTOR_ID_WIDTH = 'history-previewed'.length;
+export const DOCTOR_STATUS_LABEL = {
+    [DOCTOR_STATUS.OK]: 'ok  ',
+    [DOCTOR_STATUS.WARN]: 'warn',
+    [DOCTOR_STATUS.FAIL]: 'FAIL'
+} as const;
+export const DOCTOR_ID_WIDTH = DOCTOR_CHECK.HISTORY_PREVIEWED.length;
 export const DOCTOR_FIX_INDENT = '      ';
 
 export const SKILL_WRITE_PREFIX = `${SKILL_FLAGS.write}=`;

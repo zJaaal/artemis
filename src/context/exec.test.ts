@@ -3,7 +3,11 @@ import { describe, expect, test } from 'vitest';
 import {
     EXEC_ERROR_LINE_BUFFER_CHARS,
     EXEC_TAIL_LINE_CHARS,
-    EXEC_TAIL_LINES
+    EXEC_TAIL_LINES,
+    EXEC_ECHO,
+    CHILD_STREAM,
+    EXEC_ERROR_LINES,
+    MS_PER_SECOND
 } from '../constants.js';
 import {
     createErrorLines,
@@ -27,11 +31,14 @@ const tailKeeper = (tailLines: number, tailChars: number) => {
     return { push: keeper.push, lines: keeper.tail };
 };
 
+const PADDING_CHARS = 100;
+const MANY_CHUNKS = 1000;
+
 describe('pickExecMode: an errorPattern', () => {
     test('makes a child that would inherit the terminal piped and shown stream by stream', () => {
         expect(pickExecMode({ ...noFlags, errorPattern: true })).toEqual({
             pipe: true,
-            echo: 'split',
+            echo: EXEC_ECHO.SPLIT,
             keep: true
         });
     });
@@ -59,14 +66,21 @@ describe('createErrorLines', () => {
     };
 
     test('keeps the lines that match, in order', () => {
-        expect(matching(/error/, 20, 500, 'ok', 'error: one', 'fine', 'error: two')).toEqual([
-            'error: one',
-            'error: two'
-        ]);
+        expect(
+            matching(
+                /error/,
+                EXEC_ERROR_LINES,
+                EXEC_TAIL_LINE_CHARS,
+                'ok',
+                'error: one',
+                'fine',
+                'error: two'
+            )
+        ).toEqual(['error: one', 'error: two']);
     });
 
     test('keeps only the first maxLines matches', () => {
-        expect(matching(/x/, 2, 500, 'x1', 'x2', 'x3')).toEqual(['x1', 'x2']);
+        expect(matching(/x/, 2, EXEC_TAIL_LINE_CHARS, 'x1', 'x2', 'x3')).toEqual(['x1', 'x2']);
     });
 
     test('cuts each kept line at maxChars, after matching it whole', () => {
@@ -90,7 +104,7 @@ describe('createOutputKeeper', () => {
     test('keeps the last lines as a tail', () => {
         const keeper = keeperOf(undefined);
 
-        keeper.push('stdout', 'a\nb\nc\nd\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'a\nb\nc\nd\n');
 
         expect(keeper.tail()).toEqual(['b', 'c', 'd']);
     });
@@ -98,7 +112,7 @@ describe('createOutputKeeper', () => {
     test('has no error lines without a pattern', () => {
         const keeper = keeperOf(undefined);
 
-        keeper.push('stdout', 'error\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'error\n');
 
         expect(keeper.errorLines()).toEqual([]);
     });
@@ -106,7 +120,7 @@ describe('createOutputKeeper', () => {
     test('keeps a match the tail no longer holds', () => {
         const keeper = keeperOf(/^error/);
 
-        keeper.push('stdout', 'error: early\nb\nc\nd\ne\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'error: early\nb\nc\nd\ne\n');
 
         expect([keeper.errorLines(), keeper.tail()]).toEqual([['error: early'], ['c', 'd', 'e']]);
     });
@@ -114,8 +128,8 @@ describe('createOutputKeeper', () => {
     test('matches a long line split across chunks whole, and cuts the tail and the match after', () => {
         const keeper = keeperOf(/^x+END$/);
 
-        keeper.push('stdout', 'x'.repeat(EXEC_TAIL_LINE_CHARS * 4));
-        keeper.push('stdout', 'END\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'x'.repeat(EXEC_TAIL_LINE_CHARS * 4));
+        keeper.push(CHILD_STREAM.STDOUT, 'END\n');
 
         expect([keeper.errorLines()[0]?.length, keeper.tail()[0]?.length]).toEqual([
             EXEC_TAIL_LINE_CHARS,
@@ -126,8 +140,8 @@ describe('createOutputKeeper', () => {
     test('a line that never ends is bounded by EXEC_ERROR_LINE_BUFFER_CHARS when there is a pattern', () => {
         const keeper = keeperOf(/END$/);
 
-        keeper.push('stdout', 'x'.repeat(EXEC_ERROR_LINE_BUFFER_CHARS * 2));
-        keeper.push('stdout', 'END\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'x'.repeat(EXEC_ERROR_LINE_BUFFER_CHARS * 2));
+        keeper.push(CHILD_STREAM.STDOUT, 'END\n');
 
         expect(keeper.errorLines()).toEqual([]);
     });
@@ -135,8 +149,8 @@ describe('createOutputKeeper', () => {
     test('without a pattern a line that never ends is bounded by the tail size', () => {
         const keeper = keeperOf(undefined);
 
-        keeper.push('stdout', 'x'.repeat(EXEC_ERROR_LINE_BUFFER_CHARS));
-        keeper.push('stdout', 'END\n');
+        keeper.push(CHILD_STREAM.STDOUT, 'x'.repeat(EXEC_ERROR_LINE_BUFFER_CHARS));
+        keeper.push(CHILD_STREAM.STDOUT, 'END\n');
 
         expect(keeper.tail()[0]).toHaveLength(EXEC_TAIL_LINE_CHARS);
     });
@@ -144,7 +158,7 @@ describe('createOutputKeeper', () => {
     test('reads the line still being written when the output ends', () => {
         const keeper = keeperOf(/last/);
 
-        keeper.push('stdout', 'first\nlast words');
+        keeper.push(CHILD_STREAM.STDOUT, 'first\nlast words');
 
         expect(keeper.errorLines()).toEqual(['last words']);
     });
@@ -152,7 +166,7 @@ describe('createOutputKeeper', () => {
     test('closing the lines for the matches does not lose them from the tail', () => {
         const keeper = keeperOf(/last/);
 
-        keeper.push('stdout', 'first\nlast words');
+        keeper.push(CHILD_STREAM.STDOUT, 'first\nlast words');
         keeper.errorLines();
 
         expect(keeper.tail()).toEqual(['first', 'last words']);
@@ -168,12 +182,12 @@ describe('the tail does not depend on errorPattern', () => {
             errorLines: 2
         });
 
-        chunks.forEach((chunk) => keeper.push('stdout', chunk));
+        chunks.forEach((chunk) => keeper.push(CHILD_STREAM.STDOUT, chunk));
 
         return keeper.tail();
     };
 
-    const PADDED = [' '.repeat(EXEC_TAIL_LINE_CHARS + 100) + 'x', '\n'];
+    const PADDED = [' '.repeat(EXEC_TAIL_LINE_CHARS + PADDING_CHARS) + 'x', '\n'];
 
     test('a line that is blank up to the cut but not as a whole is kept, cut, without a pattern', () => {
         expect(tailWith(undefined, ...PADDED)).toEqual([' '.repeat(EXEC_TAIL_LINE_CHARS)]);
@@ -193,14 +207,14 @@ describe('createLineReader', () => {
         const lines: string[] = [];
         const reader = createLineReader(maxChars, (line) => lines.push(line));
 
-        chunks.forEach((chunk) => reader.push('stdout', chunk));
+        chunks.forEach((chunk) => reader.push(CHILD_STREAM.STDOUT, chunk));
         reader.flush();
 
         return lines;
     };
 
     test('hears every cleaned line', () => {
-        expect(read(500, 'one\ntwo\nthree\n')).toEqual(['one', 'two', 'three']);
+        expect(read(EXEC_TAIL_LINE_CHARS, 'one\ntwo\nthree\n')).toEqual(['one', 'two', 'three']);
     });
 
     test('cuts a line at maxChars', () => {
@@ -208,11 +222,11 @@ describe('createLineReader', () => {
     });
 
     test('does not hear blank lines', () => {
-        expect(read(500, '\n  \nx\n')).toEqual(['x']);
+        expect(read(EXEC_TAIL_LINE_CHARS, '\n  \nx\n')).toEqual(['x']);
     });
 
     test('joins a line split across chunks', () => {
-        expect(read(500, 'ab', 'cd\n')).toEqual(['abcd']);
+        expect(read(EXEC_TAIL_LINE_CHARS, 'ab', 'cd\n')).toEqual(['abcd']);
     });
 });
 
@@ -220,7 +234,7 @@ describe('pickExecMode: one test per row of the table', () => {
     test('capture pipes into the output and shows nothing', () => {
         expect(pickExecMode({ ...noFlags, capture: true })).toEqual({
             pipe: true,
-            echo: 'none',
+            echo: EXEC_ECHO.NONE,
             keep: true
         });
     });
@@ -228,7 +242,7 @@ describe('pickExecMode: one test per row of the table', () => {
     test('--quiet pipes and shows nothing', () => {
         expect(pickExecMode({ ...noFlags, quiet: true })).toEqual({
             pipe: true,
-            echo: 'none',
+            echo: EXEC_ECHO.NONE,
             keep: true
         });
     });
@@ -236,7 +250,7 @@ describe('pickExecMode: one test per row of the table', () => {
     test('--json pipes and shows nothing', () => {
         expect(pickExecMode({ ...noFlags, json: true })).toEqual({
             pipe: true,
-            echo: 'none',
+            echo: EXEC_ECHO.NONE,
             keep: true
         });
     });
@@ -244,13 +258,13 @@ describe('pickExecMode: one test per row of the table', () => {
     test('text with --log pipes and shows each stream where it came from', () => {
         expect(pickExecMode({ ...noFlags, log: true })).toEqual({
             pipe: true,
-            echo: 'split',
+            echo: EXEC_ECHO.SPLIT,
             keep: true
         });
     });
 
     test('text with none of the above inherits the terminal and keeps nothing', () => {
-        expect(pickExecMode(noFlags)).toEqual({ pipe: false, echo: 'none', keep: false });
+        expect(pickExecMode(noFlags)).toEqual({ pipe: false, echo: EXEC_ECHO.NONE, keep: false });
     });
 });
 
@@ -274,7 +288,7 @@ describe('createOutputKeeper: progress that rewrites its line', () => {
     test('keeps only the last state of a line rewritten with carriage returns', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', '10%\r20%\r30%\n');
+        tail.push(CHILD_STREAM.STDOUT, '10%\r20%\r30%\n');
 
         expect(tail.lines()).toEqual(['30%']);
     });
@@ -282,8 +296,8 @@ describe('createOutputKeeper: progress that rewrites its line', () => {
     test('a half-written line never grows past the cut', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, 10);
 
-        Array.from({ length: 1000 }, () => 'progress ').forEach((chunk) =>
-            tail.push('stdout', chunk)
+        Array.from({ length: MANY_CHUNKS }, () => 'progress ').forEach((chunk) =>
+            tail.push(CHILD_STREAM.STDOUT, chunk)
         );
 
         expect(tail.lines()[0]?.length).toBeLessThanOrEqual(10);
@@ -292,7 +306,7 @@ describe('createOutputKeeper: progress that rewrites its line', () => {
     test('the last state of a bar that never ends a line is what the tail shows', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'pulling 10%\rpulling 20%\rpulling 99%');
+        tail.push(CHILD_STREAM.STDOUT, 'pulling 10%\rpulling 20%\rpulling 99%');
 
         expect(tail.lines()).toEqual(['pulling 99%']);
     });
@@ -300,8 +314,8 @@ describe('createOutputKeeper: progress that rewrites its line', () => {
     test('a carriage return that ends a line before its newline arrives is not lost', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'done\r');
-        tail.push('stdout', '\n');
+        tail.push(CHILD_STREAM.STDOUT, 'done\r');
+        tail.push(CHILD_STREAM.STDOUT, '\n');
 
         expect(tail.lines()).toEqual(['done']);
     });
@@ -311,7 +325,7 @@ describe('createOutputKeeper: the tail', () => {
     test('keeps whole lines of one stream', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'one\ntwo\n');
+        tail.push(CHILD_STREAM.STDOUT, 'one\ntwo\n');
 
         expect(tail.lines()).toEqual(['one', 'two']);
     });
@@ -319,8 +333,8 @@ describe('createOutputKeeper: the tail', () => {
     test('joins a line that arrives in two chunks', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'hel');
-        tail.push('stdout', 'lo\n');
+        tail.push(CHILD_STREAM.STDOUT, 'hel');
+        tail.push(CHILD_STREAM.STDOUT, 'lo\n');
 
         expect(tail.lines()).toEqual(['hello']);
     });
@@ -328,8 +342,8 @@ describe('createOutputKeeper: the tail', () => {
     test('a half-written line of one stream does not glue onto the other', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'out half');
-        tail.push('stderr', 'err whole\n');
+        tail.push(CHILD_STREAM.STDOUT, 'out half');
+        tail.push(CHILD_STREAM.STDERR, 'err whole\n');
 
         expect(tail.lines()).toEqual(['err whole', 'out half']);
     });
@@ -337,7 +351,7 @@ describe('createOutputKeeper: the tail', () => {
     test('closes a last line that has no line break', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stderr', 'no break');
+        tail.push(CHILD_STREAM.STDERR, 'no break');
 
         expect(tail.lines()).toEqual(['no break']);
     });
@@ -345,7 +359,7 @@ describe('createOutputKeeper: the tail', () => {
     test('keeps only the last lines', () => {
         const tail = tailKeeper(2, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'a\nb\nc\n');
+        tail.push(CHILD_STREAM.STDOUT, 'a\nb\nc\n');
 
         expect(tail.lines()).toEqual(['b', 'c']);
     });
@@ -353,7 +367,7 @@ describe('createOutputKeeper: the tail', () => {
     test('cuts a long line', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, 5);
 
-        tail.push('stdout', 'abcdefghij\n');
+        tail.push(CHILD_STREAM.STDOUT, 'abcdefghij\n');
 
         expect(tail.lines()).toEqual(['abcde']);
     });
@@ -361,7 +375,7 @@ describe('createOutputKeeper: the tail', () => {
     test('drops blank lines and carriage returns', () => {
         const tail = tailKeeper(EXEC_TAIL_LINES, EXEC_TAIL_LINE_CHARS);
 
-        tail.push('stdout', 'a\r\n\n   \nb\n');
+        tail.push(CHILD_STREAM.STDOUT, 'a\r\n\n   \nb\n');
 
         expect(tail.lines()).toEqual(['a', 'b']);
     });
@@ -369,10 +383,10 @@ describe('createOutputKeeper: the tail', () => {
 
 describe('timeoutText', () => {
     test('writes 1500 ms as 1.5 s', () => {
-        expect(timeoutText(1500)).toBe('1.5 s');
+        expect(timeoutText(1.5 * MS_PER_SECOND)).toBe('1.5 s');
     });
 
     test('writes 30000 ms as 30 s, with no trailing zeros', () => {
-        expect(timeoutText(30000)).toBe('30 s');
+        expect(timeoutText(30 * MS_PER_SECOND)).toBe('30 s');
     });
 });

@@ -3,9 +3,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { EXEC_DRAIN_MS, FOLDER_PROBLEM, WINDOWS_PLATFORM } from '../constants.js';
+import { EXEC_DRAIN_MS, FOLDER_PROBLEM, WINDOWS_PLATFORM, CHILD_STREAM } from '../constants.js';
 
 import type { ChildStream, SpawnRequest } from '../models.js';
+import { isAlive } from '../test/alive.js';
 import {
     NO_EXECUTE_BIT,
     NO_EXECUTE_MODE,
@@ -13,7 +14,10 @@ import {
     NO_SIGNALS,
     NO_SYMLINK_LOOPS,
     ROOT_UID,
-    UNREADABLE_MODE
+    UNREADABLE_MODE,
+    SHORT_TIMEOUT_MS,
+    CHILD_WAIT_MS,
+    SILENT_JOB
 } from '../test/constants.js';
 import { readMarkers } from '../test/markers.js';
 import { withMode } from '../test/permissions.js';
@@ -31,8 +35,6 @@ afterEach(() => folders.cleanUp());
 type Piece = readonly [stream: ChildStream, chunk: string];
 
 const NOT_AN_EXECUTABLE = 'artemis-no-such-program';
-const SHORT_TIMEOUT_MS = 100;
-const SILENT_JOB = 'setInterval(() => {}, 1000)';
 const GAP_MS = 40;
 const EXIT_DELAY_MS = 30;
 const LATE_WRITE_MS = 600;
@@ -222,7 +224,7 @@ describe('spawnChild: how a child ends', () => {
         async () => {
             const script = path.join(folders.make('artemis-exec-'), 'run.sh');
 
-            fs.writeFileSync(script, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+            fs.writeFileSync(script, '#!/bin/sh\nexit 0\n', { mode: NO_EXECUTE_MODE });
 
             const { outcome } = await runNode('', { command: script, args: [] });
 
@@ -291,9 +293,9 @@ setTimeout(() => process.stdout.write('three\\n'), ${GAP_MS * 2});`;
         const { pieces } = await runNode(script);
 
         expect(pieces).toEqual([
-            ['stdout', 'one\n'],
-            ['stderr', 'two\n'],
-            ['stdout', 'three\n']
+            [CHILD_STREAM.STDOUT, 'one\n'],
+            [CHILD_STREAM.STDERR, 'two\n'],
+            [CHILD_STREAM.STDOUT, 'three\n']
         ]);
     });
 
@@ -309,7 +311,7 @@ describe('spawnChild: never a shell', () => {
         const argument = '$(touch x) a b';
         const { pieces } = await runNode('process.stdout.write(process.argv[1])', {}, [argument]);
 
-        expect(pieces).toEqual([['stdout', argument]]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, argument]]);
     });
 
     test('and nothing in it is run: the file the substitution names never appears', async () => {
@@ -324,7 +326,7 @@ describe('spawnChild: never a shell', () => {
         const cwd = folders.make('artemis-exec-');
         const { pieces } = await runNode('process.stdout.write(process.cwd())', { cwd });
 
-        expect(pieces).toEqual([['stdout', cwd]]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, cwd]]);
     });
 
     test('the child sees the environment it was given', async () => {
@@ -332,7 +334,7 @@ describe('spawnChild: never a shell', () => {
             env: { ...process.env, ARTEMIS_PROBE: 'seen' }
         });
 
-        expect(pieces).toEqual([['stdout', 'seen']]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, 'seen']]);
     });
 });
 
@@ -420,23 +422,10 @@ ${SILENT_JOB}`;
     );
 });
 
-/** Whether a process is still there: signal 0 only asks. */
-const isAlive = (pid: number): boolean => {
-    try {
-        process.kill(pid, 0);
-
-        return true;
-    } catch {
-        // ignoreProcessGone: the error of signal 0 is how a process that is gone answers
-        return false;
-    }
-};
-
-const GRANDCHILD_JOB_FOR_TREE = `const grandchild = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); process.stdout.write(String(grandchild.pid)); setInterval(() => {}, 1000)`;
+const GRANDCHILD_JOB_FOR_TREE = `const grandchild = require('node:child_process').spawn(process.execPath, ['-e', '${SILENT_JOB}'], { stdio: 'ignore' }); process.stdout.write(String(grandchild.pid)); ${SILENT_JOB}`;
 const TREE_TIMEOUT_MS = 3000;
 const EXIT_SETTLES_MS = 60;
 const GONE_POLL_MS = 50;
-const GONE_WITHIN_MS = 5000;
 
 describe('killTree', () => {
     test('a child that never started has no pid, and there is nothing to end', async () => {
@@ -466,7 +455,7 @@ describe.skipIf(!isWindows)('spawnChild: stop on Windows ends the whole tree', (
         await child.stop();
 
         await vi.waitFor(() => expect(isAlive(Number(grandchildPid))).toBe(false), {
-            timeout: GONE_WITHIN_MS,
+            timeout: CHILD_WAIT_MS,
             interval: GONE_POLL_MS
         });
     });
@@ -542,7 +531,7 @@ describe.skipIf(!isWindows)('spawnChild: stop on Windows ends the whole tree', (
         expect(grandchildPid).not.toBe('');
 
         await vi.waitFor(() => expect(isAlive(Number(grandchildPid))).toBe(false), {
-            timeout: GONE_WITHIN_MS,
+            timeout: CHILD_WAIT_MS,
             interval: GONE_POLL_MS
         });
     });

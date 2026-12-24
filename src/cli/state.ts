@@ -1,4 +1,4 @@
-import { GLOBAL_FLAG_TOKENS, TERMINATOR } from '../constants.js';
+import { GLOBAL_FLAG_TOKENS, TERMINATOR, STATE_PLAN } from '../constants.js';
 import { UsageError } from '../errors/errors.js';
 import { isValidDocName } from '../kits/store/names.js';
 import { findStrayLeading } from '../resolve/resolve.js';
@@ -107,20 +107,22 @@ export const planState: PlanStateFn = ({ words, interactive, existing }) => {
     const { name } = words;
 
     if (name === undefined) {
-        return { kind: 'list' };
+        return { kind: STATE_PLAN.LIST };
     }
 
     if (!isValidDocName(name) || !existing.includes(name)) {
-        return { kind: 'unknown', name };
+        return { kind: STATE_PLAN.UNKNOWN, name };
     }
 
     if (!words.reset) {
-        return { kind: 'show', name };
+        return { kind: STATE_PLAN.SHOW, name };
     }
 
     if (words.yes) {
-        return { kind: 'reset', name, ask: false };
+        return { kind: STATE_PLAN.RESET, name, ask: false };
     }
 
-    return interactive ? { kind: 'reset', name, ask: true } : { kind: 'cannot-ask', name };
+    return interactive
+        ? { kind: STATE_PLAN.RESET, name, ask: true }
+        : { kind: STATE_PLAN.CANNOT_ASK, name };
 };

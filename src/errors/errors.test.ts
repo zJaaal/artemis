@@ -83,8 +83,10 @@ describe('isCommandError and isUsageError', () => {
     });
 
     test('an error that only looks like one, without the tag, is not', () => {
-        expect(isCommandError(Object.assign(new Error('boom'), { hint: 'x', exitCode: 1 }))).toBe(
-            false
-        );
+        expect(
+            isCommandError(
+                Object.assign(new Error('boom'), { hint: 'x', exitCode: EXIT_CODE.FAILED })
+            )
+        ).toBe(false);
     });
 });

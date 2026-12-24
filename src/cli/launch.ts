@@ -1,7 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CONFIG_KEY, EXIT_CODE, LOG_FLAG, MANIFEST_FILE, URL_LIKE } from '../constants.js';
+import {
+    CONFIG_KEY,
+    EXIT_CODE,
+    LOG_FLAG,
+    MANIFEST_FILE,
+    URL_LIKE,
+    CLI_ROUTE
+} from '../constants.js';
 import { isFolder } from '../edges/files.js';
 import { currentProcess } from '../edges/process.js';
 import { workingDirectory } from '../edges/system.js';
@@ -84,7 +91,7 @@ const missingCommandsError = (commandsDir: string, projectRoot: string, route: C
 
     const author = ` If this is a published tool, its author has to ship the commands folder (add it to "files" in ${MANIFEST_FILE}).`;
 
-    if (route === 'own') {
+    if (route === CLI_ROUTE.OWN) {
         return new CommandError(`Commands folder not found: ${commandsDir}`, {
             hint: create + author
         });
@@ -143,7 +150,7 @@ function reportSetupFailure(
  */
 export const launch: CliFn = async (options = {}) => {
     const { argv = currentProcess().args, cwd, root, ...host } = options;
-    const route: CliRoute = root === undefined ? 'shipped' : 'own';
+    const route: CliRoute = root === undefined ? CLI_ROUTE.SHIPPED : CLI_ROUTE.OWN;
     const { leading, rest } = splitLeadingFlags(argv);
 
     // `--log` takes the next word as its file, so `art --log init` is a log file called init and no command
@@ -154,7 +161,9 @@ export const launch: CliFn = async (options = {}) => {
     // The shipped binary's own words, like `help`. `init` and `doctor` have to work where there is no project
     // (`init` makes one, `doctor` reports its absence); `state` and `skill` need none of the commands to load.
     const word =
-        route === 'shipped' ? SHIPPED_WORDS.find(({ word: name }) => name === rest[0]) : undefined;
+        route === CLI_ROUTE.SHIPPED
+            ? SHIPPED_WORDS.find(({ word: name }) => name === rest[0])
+            : undefined;
 
     if (word) {
         try {
@@ -190,7 +199,8 @@ export const launch: CliFn = async (options = {}) => {
         settings = resolveSettings(project, route);
 
         // A tool that turned auditing on has the word `history`: it needs the project, not commands that load
-        isToolHistory = route === 'own' && auditFile !== undefined && rest[0] === HISTORY_WORD;
+        isToolHistory =
+            route === CLI_ROUTE.OWN && auditFile !== undefined && rest[0] === HISTORY_WORD;
 
         if (!isToolHistory) {
             assertCommandsFolder(settings, project, route);
@@ -217,7 +227,7 @@ export const launch: CliFn = async (options = {}) => {
         }
     }
 
-    if (route === 'shipped' && !quietRequested(argv)) {
+    if (route === CLI_ROUTE.SHIPPED && !quietRequested(argv)) {
         warnAboutVersion(project, host);
     }
 
@@ -225,8 +235,10 @@ export const launch: CliFn = async (options = {}) => {
         ...host,
         ...settings,
         cwd,
-        ...(route === 'shipped' ? { builtins: BUILTINS } : {}),
+        ...(route === CLI_ROUTE.SHIPPED ? { builtins: BUILTINS } : {}),
         ...(auditFile === undefined ? {} : { auditFile }),
-        ...(route === 'own' && auditFile !== undefined ? { builtins: HISTORY_BUILTINS } : {})
+        ...(route === CLI_ROUTE.OWN && auditFile !== undefined
+            ? { builtins: HISTORY_BUILTINS }
+            : {})
     });
 };

@@ -2,6 +2,10 @@ import type { StdioOptions } from 'node:child_process';
 
 import type { ExecMode, FlagDefinition, StyleCodes } from './models.js';
 
+export const BYTES_PER_KB = 1024;
+/** Where the words of the command line start in `process.argv`: after node and the script. */
+export const ARGV_WORDS_START = 2;
+
 /** Exit codes: 0 success, 1 the command failed, 2 the command line was wrong. */
 export const EXIT_CODE = { OK: 0, FAILED: 1, USAGE: 2 } as const;
 
@@ -18,28 +22,36 @@ export const COMMAND_ERROR_TAG = Symbol.for('artemis.command-error');
 export const USAGE_ERROR_TAG = Symbol.for('artemis.usage-error');
 export const EXEC_ERROR_TAG = Symbol.for('artemis.exec-error');
 
-export const FLAG_TYPES = ['boolean', 'string'] as const;
+/** The type of the value a flag takes. */
+export const FLAG_TYPE = { BOOLEAN: 'boolean', STRING: 'string' } as const;
+export const FLAG_TYPES = Object.values(FLAG_TYPE);
 
 /** A short flag is a single character (`-s`); the parser rejects anything else. */
 export const SHORT_FLAG_LENGTH = 1;
 
 /** The flags every command gets. Their names and shorts are reserved. */
 export const GLOBAL_FLAGS = {
-    help: { type: 'boolean', short: 'h', description: 'Show help for the command' },
-    json: { type: 'boolean', description: 'Print the result (or the error) as JSON on stdout' },
+    help: { type: FLAG_TYPE.BOOLEAN, short: 'h', description: 'Show help for the command' },
+    json: {
+        type: FLAG_TYPE.BOOLEAN,
+        description: 'Print the result (or the error) as JSON on stdout'
+    },
     yes: {
-        type: 'boolean',
+        type: FLAG_TYPE.BOOLEAN,
         short: 'y',
         description: 'Never prompt; use flags, saved values or defaults'
     },
-    'dry-run': { type: 'boolean', description: 'Say what the command would do, and do none of it' },
+    'dry-run': {
+        type: FLAG_TYPE.BOOLEAN,
+        description: 'Say what the command would do, and do none of it'
+    },
     quiet: {
-        type: 'boolean',
+        type: FLAG_TYPE.BOOLEAN,
         description:
             'Hide warnings, Next: lines, the version warning and child output; the result and errors still print'
     },
     log: {
-        type: 'string',
+        type: FLAG_TYPE.STRING,
         description: 'Write everything the command and its child processes print to this file'
     }
 } as const satisfies Record<string, FlagDefinition>;
@@ -49,7 +61,7 @@ const GLOBAL_FLAG_VALUE = ' <file>';
 
 /** The global flags as one line, long names in their declared order: what a brief listing and a usage hint state once. */
 export const GLOBAL_FLAGS_TEXT: string = Object.entries(GLOBAL_FLAGS)
-    .map(([name, flag]) => `--${name}${flag.type === 'string' ? GLOBAL_FLAG_VALUE : ''}`)
+    .map(([name, flag]) => `--${name}${flag.type === FLAG_TYPE.STRING ? GLOBAL_FLAG_VALUE : ''}`)
     .join(' ');
 
 export const RESERVED_FLAGS: readonly string[] = Object.keys(GLOBAL_FLAGS);
@@ -151,12 +163,14 @@ export const EXEC_TAIL_LINE_CHARS = 200;
 /** How many lines matching `errorPattern` a failed child keeps: the first ones. */
 export const EXEC_ERROR_LINES = 20;
 /** The longest line `errorPattern` reads whole: a line that never ends (a progress bar) must not grow without limit. */
-export const EXEC_ERROR_LINE_BUFFER_CHARS = 64 * 1024;
+export const EXEC_ERROR_LINE_BUFFER_CHARS = 64 * BYTES_PER_KB;
 export const EXEC_PATTERN_STATEFUL_FLAGS = ['g', 'y'] as const;
 export const EXEC_PATTERN_STATEFUL =
     'ctx.exec: errorPattern cannot have the g or y flag, they make test() remember where it was';
+/** Where piped child output is shown: nowhere, or split like the child's own streams. */
+export const EXEC_ECHO = { NONE: 'none', SPLIT: 'split' } as const;
 /** What a child shown to a terminal becomes when its output has to be read: piped, and still shown stream by stream. */
-export const EXEC_PIPED_SHOWN: ExecMode = { pipe: true, echo: 'split', keep: true };
+export const EXEC_PIPED_SHOWN: ExecMode = { pipe: true, echo: EXEC_ECHO.SPLIT, keep: true };
 export const ERROR_LINES_HEADING = 'Error lines';
 export const EXEC_START_HINT = 'Check that it is an executable this user may run.';
 export const EXEC_KILL_GRACE_MS = 5000;
@@ -170,13 +184,23 @@ export const LINE_BREAK = '\n';
 /** `w` creates the file or empties the one that is there. */
 export const LOG_FILE_OPEN_MODE = 'w';
 /** The log is written in batches: when this much is waiting, or this long after the first line waits. */
-export const LOG_FLUSH_BYTES = 64 * 1024;
+export const LOG_FLUSH_BYTES = 64 * BYTES_PER_KB;
 export const LOG_FLUSH_MS = 100;
 export const LOG_FILE_HINT = 'Check the folder exists and can be written.';
 /** Version ranges: the forms the checker understands. Anything else is "not checked", never a warning. */
 export const RANGE_OR = '||';
 export const RANGE_WILDCARDS: readonly string[] = ['*', 'x', 'X'];
-export const RANGE_OPERATORS = ['>=', '<=', '>', '<', '^', '~', '='] as const;
+/** The operators of a range comparator, the longer before its prefix, so `>=` is not read as `>`. */
+export const RANGE_OPERATOR = {
+    AT_LEAST: '>=',
+    AT_MOST: '<=',
+    ABOVE: '>',
+    BELOW: '<',
+    CARET: '^',
+    TILDE: '~',
+    EQUAL: '='
+} as const;
+export const RANGE_OPERATORS = Object.values(RANGE_OPERATOR);
 export const VERSION_PREFIXES = ['v', 'V'] as const;
 export const VERSION_PART = /^\d+$/;
 export const VERSION_SEPARATOR = '.';
@@ -194,7 +218,7 @@ export const SKILL_MAX_DESTRUCTIVE = 20;
 /** The most bytes the "Writing a command" section may take, with the default bin and commands folder. */
 export const SKILL_AUTHORING_MAX_BYTES = 900;
 /** The most bytes the generated skill of the fixture project may take. */
-export const SKILL_MAX_BYTES = 4 * 1024;
+export const SKILL_MAX_BYTES = 4 * BYTES_PER_KB;
 export const SKILL_MAX_EXAMPLES = 10;
 export const AGENTS_FILE = 'AGENTS.md';
 export const LINE_BREAKS = /\s*[\r\n]+\s*/g;
@@ -268,7 +292,7 @@ export const AGENTS_CALLING_HEADING = '## Calling a command (the contract an age
 export const AGENTS_ADDING_HEADING = '## Adding a command (for an agent writing its own tooling)';
 export const AGENTS_RUNNING_HEADING = '## Running the CLI';
 /** What `help --agents` must stay under, in bytes: it is what a calling agent reads up front. */
-export const AGENTS_DOC_MAX_BYTES = 5 * 1024;
+export const AGENTS_DOC_MAX_BYTES = 5 * BYTES_PER_KB;
 /** Starts a section of AGENTS.md. */
 export const MARKDOWN_SECTION_START = '## ';
 export const MARKDOWN_FENCE = '```';
@@ -344,8 +368,11 @@ export const EXEC_OUTPUT_ENCODING = 'utf8';
 export const LINE_END = '\n';
 export const CARRIAGE_RETURN = /\r$/;
 
+/** The mode of a child that writes straight to the terminal: nothing is read or kept. */
+export const EXEC_INHERITED: ExecMode = { pipe: false, echo: EXEC_ECHO.NONE, keep: false };
+
 /** The mode of a piped child whose output nobody is shown but `tail` keeps. */
-export const EXEC_PIPED_HIDDEN: ExecMode = { pipe: true, echo: 'none', keep: true };
+export const EXEC_PIPED_HIDDEN: ExecMode = { pipe: true, echo: EXEC_ECHO.NONE, keep: true };
 
 /** How many words of the command line a leading flag takes: itself, or itself and its value (`--log file`). */
 export const FLAG_ALONE_WORDS = 1;
@@ -366,7 +393,7 @@ export const VERSION_PATCH_INDEX = 2;
 export const AUDIT_FILE_NAME = 'audit.jsonl';
 /** What the file becomes when it passes `AUDIT_MAX_BYTES`: one old file, replaced each time. */
 export const AUDIT_ROTATED_FILE_NAME = 'audit.1.jsonl';
-export const AUDIT_MAX_BYTES = 1024 * 1024;
+export const AUDIT_MAX_BYTES = BYTES_PER_KB * BYTES_PER_KB;
 export const AUDIT_CONFIG_KEY = 'audit';
 export const AUDIT_WRITE_WARNING = 'could not write the audit trail';
 export const NEWLINE = '\n';
@@ -385,7 +412,7 @@ export const HEALTH_FAILING_RUNS = 3;
 export const HEALTH_PREVIEW_RUNS = 3;
 /** A command whose newest run is older than this many days is reported. */
 export const HEALTH_STALE_DAYS = 60;
-export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+export const MS_PER_DAY = 24 * 60 * 60 * MS_PER_SECOND;
 
 // ---------------------------------------------------------------------------------------------
 // `art init`: the agent pointer and the gitignore line
@@ -455,3 +482,87 @@ export const TASKKILL_PID_FLAG = '/pid';
 export const DOUBLE_QUOTE = '"';
 /** A command with no path separator in it: a name to look up, not a path. */
 export const BARE_COMMAND_PATTERN = /^[^\\/]+$/;
+
+// ---------------------------------------------------------------------------------------------
+// Value sets
+// ---------------------------------------------------------------------------------------------
+
+/** Which stream a piece of child output came from. */
+export const CHILD_STREAM = { STDOUT: 'stdout', STDERR: 'stderr' } as const;
+
+/** What a command line names. */
+export const RESOLUTION_KIND = {
+    COMMAND: 'command',
+    TOPIC: 'topic',
+    UNKNOWN: 'unknown',
+    TYPO: 'typo'
+} as const;
+
+/** The questions of `ctx.prompt`. */
+export const QUESTION_KIND = {
+    CONFIRM: 'confirm',
+    TEXT: 'text',
+    SELECT: 'select',
+    MULTISELECT: 'multiselect'
+} as const;
+
+/** What came of a question. */
+export const PROMPT_OUTCOME = { ANSWERED: 'answered', CANCELLED: 'cancelled' } as const;
+
+/** The verdict of a doctor check, as `art doctor --json` reports it. */
+export const DOCTOR_STATUS = { OK: 'ok', WARN: 'warn', FAIL: 'fail' } as const;
+
+/** The ids of the doctor checks, as `art doctor --json` reports them. */
+export const DOCTOR_CHECK = {
+    VERSION: 'version',
+    RANGE: 'range',
+    INSTALLED: 'installed',
+    PROJECT: 'project',
+    MODULE: 'module',
+    COMMANDS: 'commands',
+    WORDS: 'words',
+    STATE: 'state',
+    HISTORY: 'history',
+    HISTORY_FAILING: 'history-failing',
+    HISTORY_PREVIEWED: 'history-previewed',
+    HISTORY_STALE: 'history-stale'
+} as const;
+
+/** Whether a version is inside a range. */
+export const RANGE_VERDICT = {
+    SATISFIED: 'satisfied',
+    UNSATISFIED: 'unsatisfied',
+    NOT_CHECKED: 'not-checked'
+} as const;
+
+/** What happens to a destructive call. */
+export const DESTRUCTIVE_PLAN = { RUN: 'run', ASK: 'ask', REFUSE: 'refuse' } as const;
+
+/** What a value checked against `choices` was given for, as the error says it. */
+export const CHOICE_SUBJECT = { ARGUMENT: 'argument', FLAG_VALUE: 'value for flag' } as const;
+
+/** How a run got started: the shipped binary or a project's own bin file. */
+export const CLI_ROUTE = { SHIPPED: 'shipped', OWN: 'own' } as const;
+
+/** What of a project hides a word of the binary. */
+export const HIDDEN_BY = {
+    FILE: 'file',
+    FOLDER: 'folder',
+    ALIAS: 'alias',
+    TOPIC_ALIAS: 'topic-alias'
+} as const;
+
+/** What one step of `init` makes. */
+export const INIT_STEP = { FOLDER: 'folder', FILE: 'file' } as const;
+
+/** How `init` writes a file. */
+export const FILE_MODE = { CREATE: 'create', UPDATE: 'update', APPEND: 'append' } as const;
+
+/** What `art state` does. */
+export const STATE_PLAN = {
+    LIST: 'list',
+    SHOW: 'show',
+    UNKNOWN: 'unknown',
+    RESET: 'reset',
+    CANNOT_ASK: 'cannot-ask'
+} as const;

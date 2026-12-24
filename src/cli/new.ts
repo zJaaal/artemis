@@ -5,7 +5,8 @@ import {
     DOUBLE_QUOTE,
     HELP_WORD,
     RESERVED_FLAGS,
-    TERMINATOR
+    TERMINATOR,
+    FLAG_TYPE
 } from '../constants.js';
 import { UsageError } from '../errors/errors.js';
 import type {
@@ -305,7 +306,7 @@ const argProperties = (name: string): string[] => [
 ];
 
 const flagProperties = (): string[] => [
-    'type: ' + quoted('boolean'),
+    'type: ' + quoted(FLAG_TYPE.BOOLEAN),
     `description: ${quoted(NEW_PLACEHOLDER)}`
 ];
 

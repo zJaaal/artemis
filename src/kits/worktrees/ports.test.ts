@@ -1,87 +1,121 @@
 import { describe, expect, test } from 'vitest';
 
-import { MAX_SLOT_PORT, MIN_SLOT_PORT } from './constants.js';
+import {
+    PRIVILEGED_PORT,
+    ELASTIC_PORT,
+    CLASHING_PORT,
+    FREE_PORT,
+    KIT_BASE_PORTS,
+    KIT_SLOT_STEP
+} from '../../test/constants.js';
+import { MAX_SLOT_PORT, MIN_SLOT_PORT, DEFAULT_SLOT_STEP, DEFAULT_MAX_SLOTS } from './constants.js';
 import { findPortProblems } from './ports.js';
 
-const DEFAULTS = { slotStep: 100, maxSlots: 20 };
+const DEFAULTS = { slotStep: DEFAULT_SLOT_STEP, maxSlots: DEFAULT_MAX_SLOTS };
+
+const TOP_SLOT = DEFAULT_MAX_SLOTS - 1;
+/** A base this many steps under the top of the range: slot 5 is the last one inside. */
+const LAST_SLOT_INSIDE = 5;
+/** How far above the range a base is put to be refused at slot 0. */
+const DISTANCE_ABOVE_RANGE = 1000;
 
 const problemsOf = (ports: Record<string, number>, overrides: Partial<typeof DEFAULTS> = {}) =>
     findPortProblems({ ports, ...DEFAULTS, ...overrides });
 
 describe('findPortProblems: bases that meet in two slots', () => {
     test('9200 and 9600 at step 100 meet 4 slots apart, and the message names both keys', () => {
-        const [, line] = problemsOf({ elasticsearch: 9200, elasticsearchPerf: 9600 });
+        const [, line] = problemsOf({
+            elasticsearch: ELASTIC_PORT,
+            elasticsearchPerf: CLASHING_PORT
+        });
 
         expect(line).toBe(
-            '  elasticsearch (9200) and elasticsearchPerf (9600): slot N + 4 of elasticsearch is slot N of elasticsearchPerf.'
+            `  elasticsearch (${ELASTIC_PORT}) and elasticsearchPerf (${CLASHING_PORT}): slot N + 4 of elasticsearch is slot N of elasticsearchPerf.`
         );
     });
 
     test('the message has a header with the step and the limit, and a closing rule', () => {
-        const problems = problemsOf({ elasticsearch: 9200, elasticsearchPerf: 9600 });
+        const problems = problemsOf({
+            elasticsearch: ELASTIC_PORT,
+            elasticsearchPerf: CLASHING_PORT
+        });
 
         expect([problems[0], problems.at(-1)]).toEqual([
-            'Port bases that share ports across slots (slotStep 100, maxSlots 20):',
-            'Bases a multiple of slotStep apart share ports. Move one base of each pair so the two are not a multiple of 100 apart, or 20 or more slots apart.'
+            `Port bases that share ports across slots (slotStep ${DEFAULT_SLOT_STEP}, maxSlots ${DEFAULT_MAX_SLOTS}):`,
+            `Bases a multiple of slotStep apart share ports. Move one base of each pair so the two are not a multiple of ${DEFAULT_SLOT_STEP} apart, or ${DEFAULT_MAX_SLOTS} or more slots apart.`
         ]);
     });
 
     test('the message suggests no particular port', () => {
-        expect(problemsOf({ a: 9200, b: 9600 }).join('\n')).not.toMatch(/9650|e\.g\./);
+        expect(problemsOf({ a: ELASTIC_PORT, b: CLASHING_PORT }).join('\n')).not.toMatch(
+            new RegExp(`${FREE_PORT}|e\\.g\\.`)
+        );
     });
 
     test('9200 and 9650 pass', () => {
-        expect(problemsOf({ elasticsearch: 9200, elasticsearchPerf: 9650 })).toEqual([]);
+        expect(problemsOf({ elasticsearch: ELASTIC_PORT, elasticsearchPerf: FREE_PORT })).toEqual(
+            []
+        );
     });
 
     test('a custom slotStep is used: 9200 and 9600 pass at 300', () => {
-        expect(problemsOf({ a: 9200, b: 9600 }, { slotStep: 300 })).toEqual([]);
+        expect(problemsOf({ a: ELASTIC_PORT, b: CLASHING_PORT }, { slotStep: 300 })).toEqual([]);
     });
 
     test('and throw at 200, 2 slots apart', () => {
-        expect(problemsOf({ a: 9200, b: 9600 }, { slotStep: 200 })[1]).toMatch(/slot N \+ 2 of a/);
+        expect(problemsOf({ a: ELASTIC_PORT, b: CLASHING_PORT }, { slotStep: 200 })[1]).toMatch(
+            /slot N \+ 2 of a/
+        );
     });
 
     test('two equal bases share a port in every slot', () => {
-        expect(problemsOf({ a: 9200, b: 9200 })[1]).toBe(
-            '  a (9200) and b (9200): share a port in every slot.'
+        expect(problemsOf({ a: ELASTIC_PORT, b: ELASTIC_PORT })[1]).toBe(
+            `  a (${ELASTIC_PORT}) and b (${ELASTIC_PORT}): share a port in every slot.`
         );
     });
 
     test('9200 and 4200 pass with the default limit: they are 50 slots apart', () => {
-        expect(problemsOf({ a: 9200, b: 4200 })).toEqual([]);
+        expect(problemsOf({ a: ELASTIC_PORT, b: KIT_BASE_PORTS.frontend })).toEqual([]);
     });
 
     test('and meet with maxSlots 51, at a distance of 50', () => {
-        expect(problemsOf({ a: 9200, b: 4200 }, { maxSlots: 51 })[1]).toMatch(/slot N \+ 50 of b/);
+        expect(
+            problemsOf({ a: ELASTIC_PORT, b: KIT_BASE_PORTS.frontend }, { maxSlots: 51 })[1]
+        ).toMatch(/slot N \+ 50 of b/);
     });
 
     test('the lower base is named first in the sentence, whatever the order of the keys', () => {
-        expect(problemsOf({ high: 9600, low: 9200 })[1]).toMatch(
+        expect(problemsOf({ high: CLASHING_PORT, low: ELASTIC_PORT })[1]).toMatch(
             /slot N \+ 4 of low is slot N of high/
         );
     });
 
     test('every pair is listed in one message, in the order the keys were declared', () => {
-        const lines = problemsOf({ a: 9200, b: 9600, c: 8080, d: 8180, e: 9900 }).slice(1, -1);
+        const lines = problemsOf({
+            a: ELASTIC_PORT,
+            b: CLASHING_PORT,
+            c: KIT_BASE_PORTS.http,
+            d: KIT_BASE_PORTS.http + KIT_SLOT_STEP,
+            e: 9900
+        }).slice(1, -1);
 
         expect(lines.map((line) => line.trim().split(' ')[0])).toEqual(['a', 'a', 'b', 'c']);
     });
 
     test('three mistakes in one set are all listed', () => {
-        const lines = problemsOf({ a: 9200, b: 9300, c: 9400 }).slice(1, -1);
+        const lines = problemsOf({ a: ELASTIC_PORT, b: 9300, c: 9400 }).slice(1, -1);
 
         expect(lines).toHaveLength(3);
     });
 
     test('the scripts repo base set passes with the defaults', () => {
         const scripts = {
-            http: 8080,
+            http: KIT_BASE_PORTS.http,
             https: 8443,
             postgres: 5432,
-            elasticsearch: 9200,
-            perf: 9650,
-            frontend: 4200
+            elasticsearch: ELASTIC_PORT,
+            perf: FREE_PORT,
+            frontend: KIT_BASE_PORTS.frontend
         };
 
         expect(problemsOf(scripts)).toEqual([]);
@@ -90,24 +124,30 @@ describe('findPortProblems: bases that meet in two slots', () => {
 
 describe('findPortProblems: the range of a slot port', () => {
     test('a base below 1024 is refused in slot 0, naming the key and the port', () => {
-        expect(problemsOf({ http: 80 })[0]).toMatch(/ports\.http is 80 in slot 0/);
+        expect(problemsOf({ http: PRIVILEGED_PORT })[0]).toMatch(
+            new RegExp(`ports\\.http is ${PRIVILEGED_PORT} in slot 0`)
+        );
     });
 
     test('a port past the top of the range in the top slot is refused, naming the slot', () => {
-        const base = MAX_SLOT_PORT - 18 * DEFAULTS.slotStep;
+        const base = MAX_SLOT_PORT - (TOP_SLOT - 1) * DEFAULTS.slotStep;
 
-        expect(problemsOf({ http: base })[0]).toMatch(/ports\.http is \d+ in slot 19/);
+        expect(problemsOf({ http: base })[0]).toMatch(
+            new RegExp(`ports\\.http is \\d+ in slot ${TOP_SLOT}`)
+        );
     });
 
     test('it names the lowest slot that leaves the range', () => {
-        const base = MAX_SLOT_PORT - 5 * DEFAULTS.slotStep;
+        const base = MAX_SLOT_PORT - LAST_SLOT_INSIDE * DEFAULTS.slotStep;
 
-        expect(problemsOf({ http: base })[0]).toMatch(/in slot 6,/);
+        expect(problemsOf({ http: base })[0]).toMatch(
+            new RegExp(`in slot ${LAST_SLOT_INSIDE + 1},`)
+        );
     });
 
     test('a base above the range is refused at slot 0, with its own port', () => {
-        expect(problemsOf({ http: MAX_SLOT_PORT + 1000 })[0]).toMatch(
-            new RegExp(`ports\\.http is ${MAX_SLOT_PORT + 1000} in slot 0,`)
+        expect(problemsOf({ http: MAX_SLOT_PORT + DISTANCE_ABOVE_RANGE })[0]).toMatch(
+            new RegExp(`ports\\.http is ${MAX_SLOT_PORT + DISTANCE_ABOVE_RANGE} in slot 0,`)
         );
     });
 
@@ -116,7 +156,7 @@ describe('findPortProblems: the range of a slot port', () => {
     });
 
     test('49151 in the top slot is allowed', () => {
-        expect(problemsOf({ http: MAX_SLOT_PORT - 19 * DEFAULTS.slotStep })).toEqual([]);
+        expect(problemsOf({ http: MAX_SLOT_PORT - TOP_SLOT * DEFAULTS.slotStep })).toEqual([]);
     });
 });
 
@@ -153,7 +193,7 @@ describe('findPortProblems: numbers that are not whole numbers above 0', () => {
             message: /maxSlots must be a whole number/
         }
     ])('$name is a problem', ({ plan, message }) => {
-        expect(problemsOf({ http: 8080 }, plan)[0]).toMatch(message);
+        expect(problemsOf({ http: KIT_BASE_PORTS.http }, plan)[0]).toMatch(message);
     });
 
     test('a base that is not a whole number names its key', () => {
@@ -161,6 +201,6 @@ describe('findPortProblems: numbers that are not whole numbers above 0', () => {
     });
 
     test('says nothing about collisions when a number is wrong', () => {
-        expect(problemsOf({ a: 9200, b: 9600 }, { slotStep: 0 })).toHaveLength(1);
+        expect(problemsOf({ a: ELASTIC_PORT, b: CLASHING_PORT }, { slotStep: 0 })).toHaveLength(1);
     });
 });

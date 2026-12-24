@@ -1,4 +1,9 @@
-import { LINE_BREAK, LOCK_FIELD_SEPARATOR, LOCK_LABEL_MAX_LENGTH } from './constants.js';
+import {
+    LINE_BREAK,
+    LOCK_FIELD_SEPARATOR,
+    LOCK_LABEL_MAX_LENGTH,
+    DECIMAL_RADIX
+} from './constants.js';
 import type { AssertLockLabelFn, HolderOfFn } from './models.js';
 
 // Pure: the label of a named lock, written after the pid and the token (`<pid> <token> <label>`).
@@ -28,5 +33,5 @@ export const holderOf: HolderOfFn = (content) => {
     const [first = '', , ...rest] = content.split(LOCK_FIELD_SEPARATOR);
     const label = rest.join(LOCK_FIELD_SEPARATOR).trim();
 
-    return { pid: Number.parseInt(first, 10) || undefined, ...(label ? { label } : {}) };
+    return { pid: Number.parseInt(first, DECIMAL_RADIX) || undefined, ...(label ? { label } : {}) };
 };

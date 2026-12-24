@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { RESOLUTION_KIND } from '../constants.js';
 import { discover } from '../discover/discover.js';
 import type { Registry } from '../models.js';
 import {
@@ -21,7 +22,7 @@ beforeAll(async () => {
 describe('resolve', () => {
     test('words are matched greedily and the rest stays as the command arguments', () => {
         expect(resolve(registry, ['math', 'add', '1', '2'])).toMatchObject({
-            kind: 'command',
+            kind: RESOLUTION_KIND.COMMAND,
             entry: { id: 'math add' },
             rest: ['1', '2']
         });
@@ -29,7 +30,7 @@ describe('resolve', () => {
 
     test('"topic:command" resolves to the same command', () => {
         expect(resolve(registry, ['math:add', '1', '2'])).toMatchObject({
-            kind: 'command',
+            kind: RESOLUTION_KIND.COMMAND,
             entry: { id: 'math add' },
             rest: ['1', '2']
         });
@@ -37,7 +38,7 @@ describe('resolve', () => {
 
     test('a declared alias resolves to its command', () => {
         expect(resolve(registry, ['m:add', '1'])).toMatchObject({
-            kind: 'command',
+            kind: RESOLUTION_KIND.COMMAND,
             entry: { id: 'math add' },
             rest: ['1']
         });
@@ -45,29 +46,38 @@ describe('resolve', () => {
 
     test('flags end the words that name the command', () => {
         expect(resolve(registry, ['hello', '--json'])).toMatchObject({
-            kind: 'command',
+            kind: RESOLUTION_KIND.COMMAND,
             entry: { id: 'hello' },
             rest: ['--json']
         });
     });
 
     test('a topic name alone resolves to the topic', () => {
-        expect(resolve(registry, ['math'])).toMatchObject({ kind: 'topic', topic: { id: 'math' } });
+        expect(resolve(registry, ['math'])).toMatchObject({
+            kind: RESOLUTION_KIND.TOPIC,
+            topic: { id: 'math' }
+        });
     });
 
     test('"topic help" resolves to the topic', () => {
         expect(resolve(registry, ['math', 'help'])).toMatchObject({
-            kind: 'topic',
+            kind: RESOLUTION_KIND.TOPIC,
             topic: { id: 'math' }
         });
     });
 
     test('a word after a topic that is not one of its commands is unknown', () => {
-        expect(resolve(registry, ['math', 'nope'])).toEqual({ kind: 'unknown', name: 'math nope' });
+        expect(resolve(registry, ['math', 'nope'])).toEqual({
+            kind: RESOLUTION_KIND.UNKNOWN,
+            name: 'math nope'
+        });
     });
 
     test('a file starting with an underscore is not a command', () => {
-        expect(resolve(registry, ['_helper'])).toEqual({ kind: 'unknown', name: '_helper' });
+        expect(resolve(registry, ['_helper'])).toEqual({
+            kind: RESOLUTION_KIND.UNKNOWN,
+            name: '_helper'
+        });
     });
 });
 
@@ -166,7 +176,10 @@ describe('topic aliases and defaults', () => {
     });
 
     test('resolve never applies a default', () => {
-        expect(resolve(topics, ['data'])).toMatchObject({ kind: 'topic', topic: { id: 'db' } });
+        expect(resolve(topics, ['data'])).toMatchObject({
+            kind: RESOLUTION_KIND.TOPIC,
+            topic: { id: 'db' }
+        });
     });
 
     test('a topic alias typed first becomes the words of its topic', () => {
@@ -191,35 +204,35 @@ describe('topic aliases and defaults', () => {
 
     test('a call of a topic with a default is its command, with what followed', () => {
         expect(typed('data', 'foo', '--json')).toMatchObject({
-            kind: 'command',
+            kind: RESOLUTION_KIND.COMMAND,
             entry: { id: 'db status' },
             rest: ['foo', '--json']
         });
     });
 
     test('a call that asks for help stays at the topic', () => {
-        expect(typed('db', '-h')).toMatchObject({ kind: 'topic' });
+        expect(typed('db', '-h')).toMatchObject({ kind: RESOLUTION_KIND.TOPIC });
     });
 
     test('a help flag typed before the topic stays at the topic too', () => {
         expect(resolveCall(topics, { leading: ['--help'], rest: ['db'] })).toMatchObject({
-            kind: 'topic'
+            kind: RESOLUTION_KIND.TOPIC
         });
     });
 
     test('a word close to a child is a typo with that child suggested', () => {
         expect(typed('db', 'statsu')).toEqual({
-            kind: 'typo',
+            kind: RESOLUTION_KIND.TYPO,
             name: 'db statsu',
             suggestion: 'db status'
         });
     });
 
     test('a word after a flag of the command is not guarded', () => {
-        expect(typed('db', '--verbose', 'statsu')).toMatchObject({ kind: 'command' });
+        expect(typed('db', '--verbose', 'statsu')).toMatchObject({ kind: RESOLUTION_KIND.COMMAND });
     });
 
     test('words outside any topic are unknown', () => {
-        expect(typed('nothing')).toEqual({ kind: 'unknown', name: 'nothing' });
+        expect(typed('nothing')).toEqual({ kind: RESOLUTION_KIND.UNKNOWN, name: 'nothing' });
     });
 });

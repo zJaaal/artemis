@@ -8,7 +8,10 @@ import {
     DEFAULT_COMMANDS_FOLDER,
     DEFAULT_STATE_FOLDER,
     GITIGNORE_FILE,
-    MANIFEST_FILE
+    MANIFEST_FILE,
+    CLI_ROUTE,
+    INIT_STEP,
+    FILE_MODE
 } from '../constants.js';
 import {
     appendText,
@@ -49,7 +52,8 @@ import {
     SAMPLE_COMMAND_FILE,
     SAMPLE_COMMAND_SOURCE,
     SHADOW_WARNING,
-    TYPE_WARNING
+    TYPE_WARNING,
+    MODULE_TYPE
 } from './constants.js';
 import { gitignoreLine, planPointer } from './agent-pointer.js';
 import { shadowsWord } from './shadow.js';
@@ -110,8 +114,8 @@ function planManifest(input: InitInput, manifestPath: string, plan: InitPlan): v
 
     if (manifest === undefined || manifestText === undefined) {
         plan.steps.push({
-            kind: 'file',
-            mode: 'create',
+            kind: INIT_STEP.FILE,
+            mode: FILE_MODE.CREATE,
             path: manifestPath,
             text: newManifest(dir)
         });
@@ -123,14 +127,14 @@ function planManifest(input: InitInput, manifestPath: string, plan: InitPlan): v
         plan.kept.push(manifestPath);
     } else {
         plan.steps.push({
-            kind: 'file',
-            mode: 'update',
+            kind: INIT_STEP.FILE,
+            mode: FILE_MODE.UPDATE,
             path: manifestPath,
             text: addKey(manifestText, CONFIG_KEY, declarationText())
         });
     }
 
-    if (manifest.type !== 'module') {
+    if (manifest.type !== MODULE_TYPE) {
         plan.warnings.push(TYPE_WARNING);
     }
 }
@@ -149,13 +153,13 @@ export const planInit: PlanInitFn = (input) => {
     if (input.commandsDirExists) {
         plan.kept.push(input.commandsDir);
     } else {
-        plan.steps.push({ kind: 'folder', path: input.commandsDir });
+        plan.steps.push({ kind: INIT_STEP.FOLDER, path: input.commandsDir });
     }
 
     if (!input.commandsDirExists || input.commandsDirIsEmpty) {
         plan.steps.push({
-            kind: 'file',
-            mode: 'create',
+            kind: INIT_STEP.FILE,
+            mode: FILE_MODE.CREATE,
             path: path.join(input.commandsDir, SAMPLE_COMMAND_FILE),
             text: SAMPLE_COMMAND_SOURCE
         });
@@ -174,7 +178,7 @@ export const planInit: PlanInitFn = (input) => {
 
 /** Does one step. A file to create is created exclusively: it fails, never overwrites, if it appeared meanwhile. */
 function applyStep(step: InitStep): void {
-    if (step.kind === 'folder') {
+    if (step.kind === INIT_STEP.FOLDER) {
         makeDirectory(step.path);
 
         return;
@@ -182,13 +186,13 @@ function applyStep(step: InitStep): void {
 
     makeDirectory(path.dirname(step.path));
 
-    if (step.mode === 'update') {
+    if (step.mode === FILE_MODE.UPDATE) {
         writeText(step.path, step.text);
 
         return;
     }
 
-    if (step.mode === 'append') {
+    if (step.mode === FILE_MODE.APPEND) {
         appendText(step.path, step.text);
 
         return;
@@ -227,7 +231,7 @@ function readPointerInput(
 
     return {
         dir,
-        bin: project ? resolveSettings(project, 'shipped').bin : DEFAULT_BIN_NAME,
+        bin: project ? resolveSettings(project, CLI_ROUTE.SHIPPED).bin : DEFAULT_BIN_NAME,
         agents: readTextFile(path.join(dir, AGENTS_DOC_FILE)),
         claude: readTextFile(path.join(dir, CLAUDE_DOC_FILE)),
         gitignore: readTextFile(path.join(dir, GITIGNORE_FILE)),
@@ -249,7 +253,7 @@ export const initProject: InitProjectFn = (dir) => {
     const manifest = read?.manifest;
 
     const commandsDir = manifest
-        ? resolveSettings({ root: dir, manifest }, 'shipped').commandsDir
+        ? resolveSettings({ root: dir, manifest }, CLI_ROUTE.SHIPPED).commandsDir
         : path.join(dir, DEFAULT_COMMANDS_FOLDER);
 
     assertCommandsDirIsUsable(commandsDir);
@@ -269,7 +273,8 @@ export const initProject: InitProjectFn = (dir) => {
 
     plan.steps.forEach(applyStep);
 
-    const isAppend = (step: InitStep): boolean => step.kind === 'file' && step.mode === 'append';
+    const isAppend = (step: InitStep): boolean =>
+        step.kind === INIT_STEP.FILE && step.mode === FILE_MODE.APPEND;
 
     return {
         root: dir,

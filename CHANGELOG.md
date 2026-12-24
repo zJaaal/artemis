@@ -4,6 +4,8 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+- Internal: string value sets and the remaining magic numbers are named constants (no behavior change).
+
 ## 1.4.0 (2026-12-24)
 
 ### Breaking

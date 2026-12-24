@@ -4,6 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { CommandError } from '../../errors/errors.js';
+import {
+    HOLDER_PID,
+    DEAD_PID,
+    SHORT_TIMEOUT_MS,
+    VERY_SHORT_TIMEOUT_MS
+} from '../../test/constants.js';
 import { escapeForRegExp } from '../../test/paths.js';
 import { describeStoreContract } from '../../test/store-contract.js';
 import { createTempFolders } from '../../test/temp.js';
@@ -137,7 +143,10 @@ describe('defineStore: what is on disk', () => {
         const dir = folders.make('artemis-store-');
         const written = { main: { slot: 1, root: '/w/main' } };
 
-        fs.writeFileSync(path.join(dir, 'instances.json'), `${JSON.stringify(written, null, 4)}\n`);
+        fs.writeFileSync(
+            path.join(dir, 'instances.json'),
+            `${JSON.stringify(written, null, STORE_INDENT_SPACES)}\n`
+        );
 
         expect(defineStore({ dir }).doc('instances', { fallback: {} }).read()).toEqual(written);
     });
@@ -214,8 +223,6 @@ describe('defineStore: a write that fails', () => {
 describe('defineStore: lock options', () => {
     test('a document lock held by a live process makes a write give up after lockTimeoutMs', () => {
         const dir = folders.make('artemis-store-');
-        const HOLDER_PID = 4242;
-        const TIMEOUT_MS = 50;
         let clock = Date.now();
 
         const doc = defineStore({
@@ -225,7 +232,7 @@ describe('defineStore: lock options', () => {
             pause: (ms) => {
                 clock += ms;
             },
-            lockTimeoutMs: TIMEOUT_MS
+            lockTimeoutMs: VERY_SHORT_TIMEOUT_MS
         }).doc('steps', { fallback: FALLBACK });
 
         fs.writeFileSync(`${doc.file}${LOCK_SUFFIX}`, `${HOLDER_PID} theirs`);
@@ -237,8 +244,6 @@ describe('defineStore: lock options', () => {
 
     test('a reset gives up after lockTimeoutMs too, not after the default', () => {
         const dir = folders.make('artemis-store-');
-        const HOLDER_PID = 4242;
-        const TIMEOUT_MS = 50;
         const start = Date.now();
         let clock = start;
 
@@ -249,7 +254,7 @@ describe('defineStore: lock options', () => {
             pause: (ms) => {
                 clock += ms;
             },
-            lockTimeoutMs: TIMEOUT_MS
+            lockTimeoutMs: VERY_SHORT_TIMEOUT_MS
         }).doc('steps', { fallback: FALLBACK });
 
         fs.writeFileSync(`${doc.file}${LOCK_SUFFIX}`, `${HOLDER_PID} theirs`);
@@ -260,7 +265,6 @@ describe('defineStore: lock options', () => {
 
     test('a named lock waits with the injected sleep, not the real one', async () => {
         const dir = folders.make('artemis-store-');
-        const HOLDER_PID = 4242;
         const POLL_MS = 7;
         const slept: number[] = [];
         const lock = path.join(dir, `build${LOCK_SUFFIX}`);
@@ -284,9 +288,6 @@ describe('defineStore: lock options', () => {
 });
 
 describe('defineStore: named locks held by other processes', () => {
-    const HOLDER_PID = 4242;
-    const DEAD_PID = 999_999;
-    const TIMEOUT_MS = 100;
     const POLL_MS = 30;
 
     const lockedBy = (pid: number) => {
@@ -340,7 +341,7 @@ describe('defineStore: named locks held by other processes', () => {
         });
 
         await expect(
-            store.lock('build', () => 'never', { timeoutMs: TIMEOUT_MS, pollMs: POLL_MS })
+            store.lock('build', () => 'never', { timeoutMs: SHORT_TIMEOUT_MS, pollMs: POLL_MS })
         ).rejects.toBeInstanceOf(CommandError);
     });
 });

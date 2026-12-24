@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { AUDIT_FILE_NAME, EXIT_CODE } from '../constants.js';
+import { AUDIT_FILE_NAME, EXIT_CODE, CLI_ROUTE } from '../constants.js';
 import { discover } from '../discover/discover.js';
 import type { CliOptions, HistoryCommandFn, ShippedWord } from '../models.js';
 import { expandTopicAlias, findCommand } from '../resolve/resolve.js';
@@ -97,7 +97,10 @@ export const shippedHistory: ShippedWord['run'] = (words, host, cwd) => {
         return EXIT_CODE.OK;
     }
 
-    const project = projectOrThrow(cwd, 'shipped');
+    const project = projectOrThrow(cwd, CLI_ROUTE.SHIPPED);
 
-    return historyCommand(parsed, host, { project, settings: resolveSettings(project, 'shipped') });
+    return historyCommand(parsed, host, {
+        project,
+        settings: resolveSettings(project, CLI_ROUTE.SHIPPED)
+    });
 };

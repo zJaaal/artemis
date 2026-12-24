@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { MANIFEST_FILE } from '../constants.js';
+import { MANIFEST_FILE, CLI_ROUTE } from '../constants.js';
 import { createTempFolders } from '../test/temp.js';
 import { thrownBy } from '../test/thrown.js';
 import { projectOrThrow } from './project.js';
@@ -21,7 +21,7 @@ describe('projectOrThrow', () => {
             JSON.stringify({ name: 'app', artemis: {} })
         );
 
-        expect(projectOrThrow(root, 'shipped').root).toBe(root);
+        expect(projectOrThrow(root, CLI_ROUTE.SHIPPED).root).toBe(root);
     });
 
     test('is found from a folder inside it', () => {
@@ -35,13 +35,13 @@ describe('projectOrThrow', () => {
 
         fs.mkdirSync(inside, { recursive: true });
 
-        expect(projectOrThrow(inside, 'shipped').root).toBe(root);
+        expect(projectOrThrow(inside, CLI_ROUTE.SHIPPED).root).toBe(root);
     });
 
     test('where there is none it throws the no-project error of the shipped route, with its hint', () => {
         const nowhere = folders.make('artemis-nowhere-');
 
-        expect(thrownBy(() => projectOrThrow(nowhere, 'shipped'))).toMatchObject({
+        expect(thrownBy(() => projectOrThrow(nowhere, CLI_ROUTE.SHIPPED))).toMatchObject({
             message: expect.stringContaining('No project found from'),
             hint: expect.stringContaining('init')
         });
@@ -50,7 +50,7 @@ describe('projectOrThrow', () => {
     test('and the one of the own route, which asks the author for a bin', () => {
         const nowhere = folders.make('artemis-nowhere-');
 
-        expect(thrownBy(() => projectOrThrow(nowhere, 'own'))).toMatchObject({
+        expect(thrownBy(() => projectOrThrow(nowhere, CLI_ROUTE.OWN))).toMatchObject({
             message: expect.stringContaining('with a "bin" field')
         });
     });

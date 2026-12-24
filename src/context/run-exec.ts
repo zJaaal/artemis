@@ -11,7 +11,8 @@ import {
     EXEC_START_HINT,
     EXEC_TAIL_LINE_CHARS,
     EXEC_TAIL_LINES,
-    ID_SEPARATOR
+    ID_SEPARATOR,
+    EXEC_ECHO
 } from '../constants.js';
 import { spawnChild, spawnDetached } from '../edges/exec.js';
 import { CommandError, ExecError } from '../errors/errors.js';
@@ -45,7 +46,7 @@ const plannedLine = (command: string, args: readonly string[], cwd: string | und
 
 /** Shows a chunk where the mode says: nowhere, or on the stream it came from. */
 function echo(run: ExecRun, mode: ExecMode, chunk: string, stream: ChildStream): void {
-    if (mode.echo === 'split') {
+    if (mode.echo === EXEC_ECHO.SPLIT) {
         run.io[stream].write(chunk);
     }
 }

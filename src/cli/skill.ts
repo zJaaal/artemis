@@ -1,4 +1,4 @@
-import { LINE_BREAKS, SKILL_MAX_DESTRUCTIVE, SKILL_MAX_EXAMPLES } from '../constants.js';
+import { LINE_BREAKS, SKILL_MAX_DESTRUCTIVE, SKILL_MAX_EXAMPLES, EXIT_CODE } from '../constants.js';
 import type { BuildSkillFn, Manifest, ManifestCommand } from '../models.js';
 
 // Pure: the SKILL.md. Its content is fixed and short on purpose: it names no usage line, argument or
@@ -55,7 +55,7 @@ export const buildSkill: BuildSkillFn = (manifest: Manifest, pkg, commandsDir) =
             '',
             `- Find commands: \`${bin} help --json --brief\`. One command in full: \`${bin} help <command> --json\`.`,
             '- Call with `--json`: one object on stdout. `ok: false` has `error` and often `hint`: do what the hint says.',
-            '- Exit codes: 0 ok, 1 the command failed, 2 the command line was wrong.',
+            `- Exit codes: ${EXIT_CODE.OK} ok, ${EXIT_CODE.FAILED} the command failed, ${EXIT_CODE.USAGE} the command line was wrong.`,
             '- Nothing prompts with `--yes` or `--json`. A destructive command needs `--yes`.',
             '- When a result has `next`, those are the commands to run next.',
             '- Long output: add `--quiet`, or `--log <file>` to keep the full output in a file.'

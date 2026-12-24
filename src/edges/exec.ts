@@ -18,7 +18,8 @@ import {
     TASKKILL_ARGUMENTS,
     TASKKILL_COMMAND,
     TASKKILL_PID_FLAG,
-    WINDOWS_PLATFORM
+    WINDOWS_PLATFORM,
+    CHILD_STREAM
 } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
 import { folderProblem } from './files.js';
@@ -212,8 +213,8 @@ export const spawnChild: SpawnChildFn = (request) => {
         source?.on('data', (chunk: string) => request.onData(chunk, stream));
     };
 
-    listen('stdout');
-    listen('stderr');
+    listen(CHILD_STREAM.STDOUT);
+    listen(CHILD_STREAM.STDERR);
 
     const stop = async (): Promise<void> => {
         if (ended) {

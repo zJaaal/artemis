@@ -12,7 +12,9 @@ import {
     VERSION_PART,
     VERSION_PREFIXES,
     VERSION_SEPARATOR,
-    WHITESPACE
+    WHITESPACE,
+    RANGE_OPERATOR,
+    RANGE_VERDICT
 } from '../constants.js';
 import type {
     Bound,
@@ -53,15 +55,15 @@ const meets = (version: Version, { op, version: limit }: Bound): boolean => {
     const order = compare(version, limit);
 
     switch (op) {
-        case '>=':
+        case RANGE_OPERATOR.AT_LEAST:
             return order >= 0;
-        case '>':
+        case RANGE_OPERATOR.ABOVE:
             return order > 0;
-        case '<=':
+        case RANGE_OPERATOR.AT_MOST:
             return order <= 0;
-        case '<':
+        case RANGE_OPERATOR.BELOW:
             return order < 0;
-        case '=':
+        case RANGE_OPERATOR.EQUAL:
             return order === 0;
     }
 };
@@ -93,7 +95,7 @@ function xRange({ numbers }: RangeBody): Bound[] {
     }
 
     if (numbers.length === VERSION_PARTS_MAX) {
-        return [{ op: '=', version: pad(numbers) }];
+        return [{ op: RANGE_OPERATOR.EQUAL, version: pad(numbers) }];
     }
 
     const [major = 0, minor = 0] = numbers;
@@ -102,8 +104,8 @@ function xRange({ numbers }: RangeBody): Bound[] {
         numbers.length === VERSION_MAJOR_ONLY ? [major + 1, 0, 0] : [major, minor + 1, 0];
 
     return [
-        { op: '>=', version: pad(numbers) },
-        { op: '<', version: upper }
+        { op: RANGE_OPERATOR.AT_LEAST, version: pad(numbers) },
+        { op: RANGE_OPERATOR.BELOW, version: upper }
     ];
 }
 
@@ -116,8 +118,8 @@ function caret({ numbers }: RangeBody): Bound[] {
     const upper: Version = keepsMajor || keepsMinor ? stops : [0, 0, patch + 1];
 
     return [
-        { op: '>=', version: pad(numbers) },
-        { op: '<', version: upper }
+        { op: RANGE_OPERATOR.AT_LEAST, version: pad(numbers) },
+        { op: RANGE_OPERATOR.BELOW, version: upper }
     ];
 }
 
@@ -129,8 +131,8 @@ function tilde({ numbers }: RangeBody): Bound[] {
         numbers.length === VERSION_MAJOR_ONLY ? [major + 1, 0, 0] : [major, minor + 1, 0];
 
     return [
-        { op: '>=', version: pad(numbers) },
-        { op: '<', version: upper }
+        { op: RANGE_OPERATOR.AT_LEAST, version: pad(numbers) },
+        { op: RANGE_OPERATOR.BELOW, version: upper }
     ];
 }
 
@@ -157,11 +159,11 @@ function boundsOf(comparator: string): Bound[] | undefined {
 
     switch (op) {
         case '':
-        case '=':
+        case RANGE_OPERATOR.EQUAL:
             return xRange(body);
-        case '^':
+        case RANGE_OPERATOR.CARET:
             return body.numbers.length ? caret(body) : [];
-        case '~':
+        case RANGE_OPERATOR.TILDE:
             return body.numbers.length ? tilde(body) : [];
         default:
             // A comparison against a partial version is left to npm: only full versions are checked
@@ -195,14 +197,14 @@ export const checkRange: CheckRangeFn = (version, range): RangeVerdict => {
     const parsed = parseVersion(version);
 
     if (parsed === undefined) {
-        return 'not-checked';
+        return RANGE_VERDICT.NOT_CHECKED;
     }
 
     const verdicts = range.split(RANGE_OR).map((part) => checkPart(parsed, part));
 
     if (verdicts.includes(true)) {
-        return 'satisfied';
+        return RANGE_VERDICT.SATISFIED;
     }
 
-    return verdicts.includes(undefined) ? 'not-checked' : 'unsatisfied';
+    return verdicts.includes(undefined) ? RANGE_VERDICT.NOT_CHECKED : RANGE_VERDICT.UNSATISFIED;
 };

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { WINDOWS_PLATFORM } from '../constants.js';
+import { WINDOWS_PLATFORM, CHILD_STREAM } from '../constants.js';
 import type { SpawnRequest } from '../models.js';
 import { createTempFolders } from '../test/temp.js';
 import { spawnChild } from './exec.js';
@@ -140,7 +140,8 @@ const outputOf = async (overrides: Partial<SpawnRequest>): Promise<string> => {
         env: undefined,
         pipe: true,
         timeoutMs: undefined,
-        onData: (chunk, stream) => (stream === 'stdout' ? pieces.push(chunk) : undefined),
+        onData: (chunk, stream) =>
+            stream === CHILD_STREAM.STDOUT ? pieces.push(chunk) : undefined,
         ...overrides
     }).done;
 

@@ -1,4 +1,10 @@
-import { FIRST_PANE_ID, PANE_ID_PREFIX, ROOT_PANE_ID, SPLIT_ID_PREFIX } from './constants.js';
+import {
+    FIRST_PANE_ID,
+    PANE_ID_PREFIX,
+    ROOT_PANE_ID,
+    SPLIT_ID_PREFIX,
+    SPLIT_DIRECTION
+} from './constants.js';
 import type {
     IdCounters,
     IdentifiedNode,
@@ -22,7 +28,9 @@ function layoutOf(tab: TerminalTab): TerminalLayout {
     const panes = tab.panes ?? [];
     const [only] = panes;
 
-    return panes.length === 1 && only ? only : { split: 'horizontal', children: panes };
+    return panes.length === 1 && only
+        ? only
+        : { split: SPLIT_DIRECTION.HORIZONTAL, children: panes };
 }
 
 /** Assigns Warp pane ids: "root" for the top node, split_N for nested splits, pane_N for panes. */

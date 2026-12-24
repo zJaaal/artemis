@@ -118,8 +118,12 @@ describe('search: the score', () => {
         expect(idsOf('local database')).toEqual(['db reset', 'db seed']);
     });
 
+    const MANY_COMMANDS = 40;
+
     test('at most SEARCH_MAX_MATCHES come back, whatever the size of the project', () => {
-        const many = Array.from({ length: 40 }, (_, index) => command(`task${index}`, 'Run a job'));
+        const many = Array.from({ length: MANY_COMMANDS }, (_, index) =>
+            command(`task${index}`, 'Run a job')
+        );
 
         const matches = searchCommands({
             commands: many,

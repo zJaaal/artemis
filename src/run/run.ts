@@ -29,7 +29,8 @@ import {
     SECTION_JOINER,
     SEARCH_CLASH_FLAGS,
     SEARCH_EXAMPLE,
-    SEARCH_FLAG
+    SEARCH_FLAG,
+    RESOLUTION_KIND
 } from '../constants.js';
 import { auditArgv, buildAuditLine } from '../audit/audit.js';
 import { discover } from '../discover/discover.js';
@@ -304,10 +305,13 @@ async function execute(
 }
 
 /** The text and the --json data for something that was resolved. */
-function helpFor(session: Session, target: Exclude<Resolution, { kind: 'unknown' }>): HelpOutput {
+function helpFor(
+    session: Session,
+    target: Exclude<Resolution, { kind: typeof RESOLUTION_KIND.UNKNOWN }>
+): HelpOutput {
     const { bin, registry, style } = session;
 
-    if (target.kind === 'topic') {
+    if (target.kind === RESOLUTION_KIND.TOPIC) {
         return {
             text: topicHelp(bin, registry, target.topic, style),
             data: topicManifest(manifest(bin, registry), target.topic.id)
@@ -337,11 +341,11 @@ function showBriefFor(session: Session, words: string[]): void {
 
     const target = builtinNamed(session, words) ? undefined : resolve(registry, words);
 
-    if (target?.kind === 'unknown') {
+    if (target?.kind === RESOLUTION_KIND.UNKNOWN) {
         throw unknownCommand(session, target.name);
     }
 
-    if (target?.kind !== 'topic') {
+    if (target?.kind !== RESOLUTION_KIND.TOPIC) {
         throw new UsageError(
             `--brief lists commands; drop it to see ${words.join(ID_SEPARATOR)} in full`,
             {
@@ -467,11 +471,11 @@ function searchScope(session: Session, words: string[]): string | undefined {
 
     const target = resolve(session.registry, words);
 
-    if (target.kind === 'unknown') {
+    if (target.kind === RESOLUTION_KIND.UNKNOWN) {
         throw unknownCommand(session, target.name);
     }
 
-    if (target.kind === 'command') {
+    if (target.kind === RESOLUTION_KIND.COMMAND) {
         throw new UsageError(
             `${SEARCH_FLAG} searches the project or a topic, and ${named} is a command`,
             {
@@ -518,11 +522,12 @@ function showHelpFor(session: Session, words: string[]): void {
 
     const target = resolve(session.registry, words);
 
-    if (target.kind === 'unknown') {
+    if (target.kind === RESOLUTION_KIND.UNKNOWN) {
         throw unknownCommand(session, target.name);
     }
 
-    session.state.commandId = target.kind === 'command' ? target.entry.id : target.topic.id;
+    session.state.commandId =
+        target.kind === RESOLUTION_KIND.COMMAND ? target.entry.id : target.topic.id;
 
     const { text, data } = helpFor(session, target);
 
@@ -593,7 +598,7 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
 
     const target = resolveCall(session.registry, { leading, rest });
 
-    if (target.kind === 'typo') {
+    if (target.kind === RESOLUTION_KIND.TYPO) {
         // An exact command that is still a typo was typed after a flag: the order is what is wrong
         const hint =
             target.suggestion === target.name
@@ -603,11 +608,11 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         throw new UsageError(`Unknown command "${target.name}".`, { hint });
     }
 
-    if (target.kind === 'unknown') {
+    if (target.kind === RESOLUTION_KIND.UNKNOWN) {
         throw unknownCommand(session, target.name);
     }
 
-    if (target.kind === 'topic') {
+    if (target.kind === RESOLUTION_KIND.TOPIC) {
         // A topic runs nothing, so a log or a plan asked of it would silently never exist
         assertHelpFlags(session, leading, rest);
         showHelpFor(session, target.topic.id.split(ID_SEPARATOR));

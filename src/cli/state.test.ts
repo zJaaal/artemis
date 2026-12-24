@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { EXIT_CODE } from '../constants.js';
+import { EXIT_CODE, STATE_PLAN } from '../constants.js';
 import { STATE_WORD } from './constants.js';
 import { UsageError } from '../errors/errors.js';
 import { thrownBy } from '../test/thrown.js';
@@ -112,20 +112,20 @@ const plan = (words: Partial<StateWords>, interactive = true, existing = EXISTIN
 
 describe('planState', () => {
     test('no document lists', () => {
-        expect(plan({})).toEqual({ kind: 'list' });
+        expect(plan({})).toEqual({ kind: STATE_PLAN.LIST });
     });
 
     test('a document that exists is shown', () => {
-        expect(plan({ name: 'steps' })).toEqual({ kind: 'show', name: 'steps' });
+        expect(plan({ name: 'steps' })).toEqual({ kind: STATE_PLAN.SHOW, name: 'steps' });
     });
 
     test('a document that does not exist is unknown', () => {
-        expect(plan({ name: 'ghost' })).toEqual({ kind: 'unknown', name: 'ghost' });
+        expect(plan({ name: 'ghost' })).toEqual({ kind: STATE_PLAN.UNKNOWN, name: 'ghost' });
     });
 
     test('a reset of an unknown document is unknown, not asked about', () => {
         expect(plan({ name: 'ghost', reset: true, yes: true })).toEqual({
-            kind: 'unknown',
+            kind: STATE_PLAN.UNKNOWN,
             name: 'ghost'
         });
     });
@@ -138,12 +138,15 @@ describe('planState', () => {
         { name: '' },
         { name: 'steps.json' }
     ])('the name "$name" is unknown even if something by that name exists', ({ name }) => {
-        expect(plan({ name }, true, [...EXISTING, name])).toEqual({ kind: 'unknown', name });
+        expect(plan({ name }, true, [...EXISTING, name])).toEqual({
+            kind: STATE_PLAN.UNKNOWN,
+            name
+        });
     });
 
     test('--reset --yes resets without asking', () => {
         expect(plan({ name: 'steps', reset: true, yes: true })).toEqual({
-            kind: 'reset',
+            kind: STATE_PLAN.RESET,
             name: 'steps',
             ask: false
         });
@@ -151,7 +154,7 @@ describe('planState', () => {
 
     test('--reset --yes resets without asking even when nobody could answer', () => {
         expect(plan({ name: 'steps', reset: true, yes: true }, false)).toEqual({
-            kind: 'reset',
+            kind: STATE_PLAN.RESET,
             name: 'steps',
             ask: false
         });
@@ -159,7 +162,7 @@ describe('planState', () => {
 
     test('--reset asks when someone can answer', () => {
         expect(plan({ name: 'steps', reset: true })).toEqual({
-            kind: 'reset',
+            kind: STATE_PLAN.RESET,
             name: 'steps',
             ask: true
         });
@@ -167,7 +170,7 @@ describe('planState', () => {
 
     test('--reset with nobody to answer and no --yes cannot ask', () => {
         expect(plan({ name: 'steps', reset: true }, false)).toEqual({
-            kind: 'cannot-ask',
+            kind: STATE_PLAN.CANNOT_ASK,
             name: 'steps'
         });
     });

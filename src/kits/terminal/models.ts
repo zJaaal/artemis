@@ -1,10 +1,12 @@
+import type { SPLIT_DIRECTION } from './constants.js';
+
 // Types of the terminal kit: no type lives in a logic file.
 
 /** One terminal pane: a folder, the commands to type in it, and whether it takes focus. */
 export type TerminalPane = { dir: string; run?: readonly string[]; focus?: boolean };
 
 /** `horizontal` puts children side by side, `vertical` stacks them. */
-export type SplitDirection = 'horizontal' | 'vertical';
+export type SplitDirection = (typeof SPLIT_DIRECTION)[keyof typeof SPLIT_DIRECTION];
 
 export type TerminalSplit = { split: SplitDirection; children: readonly TerminalLayout[] };
 

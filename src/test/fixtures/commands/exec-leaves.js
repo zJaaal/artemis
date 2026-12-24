@@ -4,6 +4,7 @@ import { CommandError, defineCommand } from '@zjaaal/artemis';
 
 const POLL_MS = 20;
 const WAIT_MS = 10000;
+const SILENT_JOB = 'setInterval(() => {}, 1000)';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -14,7 +15,7 @@ const waitFor = async (file) => {
 };
 
 const worker = (pidFile) =>
-    `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`;
+    `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); ${SILENT_JOB}`;
 
 export default defineCommand({
     description: 'Starts two children it never awaits, then fails',

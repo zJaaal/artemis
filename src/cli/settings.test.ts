@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { AUDIT_FILE_NAME, DEFAULT_BIN_NAME } from '../constants.js';
+import { AUDIT_FILE_NAME, DEFAULT_BIN_NAME, CLI_ROUTE } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
 import type { IsFolderFn, ReadManifestFn } from '../models.js';
 import { at } from '../test/paths.js';
@@ -38,11 +38,11 @@ const noFolders = foldersAt();
 
 /** What a person running the shipped art looks for. */
 const shipped = (cwd: string, readManifest: ReadManifestFn, isFolder: IsFolderFn) =>
-    findProject(cwd, readManifest, isFolder, 'shipped');
+    findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
 
 /** What a tool's bin file looks for. */
 const own = (cwd: string, readManifest: ReadManifestFn) =>
-    findProject(cwd, readManifest, noFolders, 'own');
+    findProject(cwd, readManifest, noFolders, CLI_ROUTE.OWN);
 
 describe('findProject, shipped route: what counts as a project', () => {
     test('a package.json with an "artemis" key declares a project, even with no commands folder', () => {
@@ -361,7 +361,7 @@ describe('findProject, own route: a tool’s bin file', () => {
 describe('resolveSettings', () => {
     test('a package.json with no "artemis" key uses the defaults', () => {
         expect(
-            resolveSettings({ root: at('/work/app'), manifest: { name: 'app' } }, 'shipped')
+            resolveSettings({ root: at('/work/app'), manifest: { name: 'app' } }, CLI_ROUTE.SHIPPED)
         ).toEqual({
             bin: DEFAULT_BIN_NAME,
             commandsDir: at('/work/app/commands')
@@ -374,7 +374,7 @@ describe('resolveSettings', () => {
             manifest: { artemis: { commandsDir: 'tools/commands' } }
         };
 
-        expect(resolveSettings(project, 'shipped').commandsDir).toBe(
+        expect(resolveSettings(project, CLI_ROUTE.SHIPPED).commandsDir).toBe(
             at('/work/app/tools/commands')
         );
     });
@@ -385,13 +385,17 @@ describe('resolveSettings', () => {
             manifest: { artemis: { commandsDir: at('/shared/commands') } }
         };
 
-        expect(resolveSettings(project, 'shipped').commandsDir).toBe(at('/shared/commands'));
+        expect(resolveSettings(project, CLI_ROUTE.SHIPPED).commandsDir).toBe(
+            at('/shared/commands')
+        );
     });
 
     test('an empty "artemis" key is the same as none', () => {
         const project = { root: at('/work/app'), manifest: { artemis: {} } };
 
-        expect(resolveSettings(project, 'shipped').commandsDir).toBe(at('/work/app/commands'));
+        expect(resolveSettings(project, CLI_ROUTE.SHIPPED).commandsDir).toBe(
+            at('/work/app/commands')
+        );
     });
 });
 
@@ -436,14 +440,14 @@ describe('resolveSettings: a bad "artemis" key', () => {
     test.each(bad)('$shape names the problem and the file', ({ value, problem }) => {
         const project = { root: at('/work/app'), manifest: { artemis: value } };
 
-        expect(thrownBy(() => resolveSettings(project, 'shipped'))).toMatchObject({
+        expect(thrownBy(() => resolveSettings(project, CLI_ROUTE.SHIPPED))).toMatchObject({
             message: `${problem} (in ${at('/work/app/package.json')})`
         });
     });
 
     test.each(bad)('$shape is a CommandError with a hint showing the valid shape', ({ value }) => {
         const project = { root: at('/work/app'), manifest: { artemis: value } };
-        const error = thrownBy(() => resolveSettings(project, 'shipped'));
+        const error = thrownBy(() => resolveSettings(project, CLI_ROUTE.SHIPPED));
 
         expect(error).toBeInstanceOf(CommandError);
         expect(error).toMatchObject({ hint: expect.stringContaining('"commandsDir"') });
@@ -452,17 +456,17 @@ describe('resolveSettings: a bad "artemis" key', () => {
 
 describe('resolveBinName: the shipped binary', () => {
     test('shows the "artemis".bin setting when there is one', () => {
-        expect(resolveBinName({ bin: 'chosen' }, {}, 'shipped')).toBe('chosen');
+        expect(resolveBinName({ bin: 'chosen' }, {}, CLI_ROUTE.SHIPPED)).toBe('chosen');
     });
 
     test('shows art, never the name of an unrelated CLI the project publishes', () => {
-        expect(resolveBinName({}, { bin: { foo: 'bin/foo.js' } }, 'shipped')).toBe(
+        expect(resolveBinName({}, { bin: { foo: 'bin/foo.js' } }, CLI_ROUTE.SHIPPED)).toBe(
             DEFAULT_BIN_NAME
         );
     });
 
     test('shows art for a project whose bin is a string, too', () => {
-        expect(resolveBinName({}, { name: 'foo', bin: 'bin/foo.js' }, 'shipped')).toBe(
+        expect(resolveBinName({}, { name: 'foo', bin: 'bin/foo.js' }, CLI_ROUTE.SHIPPED)).toBe(
             DEFAULT_BIN_NAME
         );
     });
@@ -470,49 +474,57 @@ describe('resolveBinName: the shipped binary', () => {
 
 describe('resolveBinName: a project’s own bin file', () => {
     test('the "artemis".bin setting comes first', () => {
-        expect(resolveBinName({ bin: 'chosen' }, { bin: { other: 'x.js' } }, 'own')).toBe('chosen');
+        expect(resolveBinName({ bin: 'chosen' }, { bin: { other: 'x.js' } }, CLI_ROUTE.OWN)).toBe(
+            'chosen'
+        );
     });
 
     test('then the single key of the project’s own "bin" object', () => {
-        expect(resolveBinName({}, { bin: { mytool: 'bin/mytool.js' } }, 'own')).toBe('mytool');
+        expect(resolveBinName({}, { bin: { mytool: 'bin/mytool.js' } }, CLI_ROUTE.OWN)).toBe(
+            'mytool'
+        );
     });
 
     test('several keys in "bin" are named after the package, which these users have', () => {
         const manifest = { name: '@acme/mytool', bin: { mytool: 'a.js', mt: 'b.js' } };
 
-        expect(resolveBinName({}, manifest, 'own')).toBe('mytool');
+        expect(resolveBinName({}, manifest, CLI_ROUTE.OWN)).toBe('mytool');
     });
 
     test('several keys and no package name fall back to the default', () => {
-        expect(resolveBinName({}, { bin: { one: 'a.js', two: 'b.js' } }, 'own')).toBe(
+        expect(resolveBinName({}, { bin: { one: 'a.js', two: 'b.js' } }, CLI_ROUTE.OWN)).toBe(
             DEFAULT_BIN_NAME
         );
     });
 
     test('a package without a bin field has no name of its own, so it is the default', () => {
-        expect(resolveBinName({}, { name: 'mytool' }, 'own')).toBe(DEFAULT_BIN_NAME);
+        expect(resolveBinName({}, { name: 'mytool' }, CLI_ROUTE.OWN)).toBe(DEFAULT_BIN_NAME);
     });
 
     test('a "bin" written as a string is named after the package', () => {
-        expect(resolveBinName({}, { name: 'mytool', bin: 'bin/mytool.js' }, 'own')).toBe('mytool');
-    });
-
-    test('a scoped package name loses its scope, like npm names the command', () => {
-        expect(resolveBinName({}, { name: '@acme/mytool', bin: 'bin/mytool.js' }, 'own')).toBe(
+        expect(resolveBinName({}, { name: 'mytool', bin: 'bin/mytool.js' }, CLI_ROUTE.OWN)).toBe(
             'mytool'
         );
     });
 
+    test('a scoped package name loses its scope, like npm names the command', () => {
+        expect(
+            resolveBinName({}, { name: '@acme/mytool', bin: 'bin/mytool.js' }, CLI_ROUTE.OWN)
+        ).toBe('mytool');
+    });
+
     test('a string "bin" with no package name falls back to the default', () => {
-        expect(resolveBinName({}, { bin: 'bin/mytool.js' }, 'own')).toBe(DEFAULT_BIN_NAME);
+        expect(resolveBinName({}, { bin: 'bin/mytool.js' }, CLI_ROUTE.OWN)).toBe(DEFAULT_BIN_NAME);
     });
 
     test('an empty "bin" object falls back to the default', () => {
-        expect(resolveBinName({}, { name: 'mytool', bin: {} }, 'own')).toBe(DEFAULT_BIN_NAME);
+        expect(resolveBinName({}, { name: 'mytool', bin: {} }, CLI_ROUTE.OWN)).toBe(
+            DEFAULT_BIN_NAME
+        );
     });
 
     test('with nothing at all it is the default', () => {
-        expect(resolveBinName({}, {}, 'own')).toBe(DEFAULT_BIN_NAME);
+        expect(resolveBinName({}, {}, CLI_ROUTE.OWN)).toBe(DEFAULT_BIN_NAME);
     });
 });
 
@@ -520,13 +532,13 @@ describe('resolveSettings: the bin name comes from the checked configuration', (
     test('the shipped route shows the configured name', () => {
         const project = { root: at('/work/app'), manifest: { artemis: { bin: 'mytool' } } };
 
-        expect(resolveSettings(project, 'shipped').bin).toBe('mytool');
+        expect(resolveSettings(project, CLI_ROUTE.SHIPPED).bin).toBe('mytool');
     });
 
     test('the own route shows the name of its bin field', () => {
         const project = { root: at('/work/app'), manifest: { bin: { mytool: 'bin/mytool.js' } } };
 
-        expect(resolveSettings(project, 'own').bin).toBe('mytool');
+        expect(resolveSettings(project, CLI_ROUTE.OWN).bin).toBe('mytool');
     });
 });
 
@@ -555,7 +567,9 @@ describe('resolveStateDir', () => {
     test('a stateDir with no commandsDir leaves the commands folder at its default', () => {
         const project = { root: at('/work/app'), manifest: { artemis: { stateDir: 'data' } } };
 
-        expect(resolveSettings(project, 'shipped').commandsDir).toBe(at('/work/app/commands'));
+        expect(resolveSettings(project, CLI_ROUTE.SHIPPED).commandsDir).toBe(
+            at('/work/app/commands')
+        );
     });
 
     test('a bad "artemis" key is the same CommandError as for the other settings', () => {
@@ -577,36 +591,38 @@ describe('resolveAuditFile', () => {
     });
 
     test('shipped route: on when the project says nothing', () => {
-        expect(resolveAuditFile(withAudit(), 'shipped')).toBe(trail);
+        expect(resolveAuditFile(withAudit(), CLI_ROUTE.SHIPPED)).toBe(trail);
     });
 
     test('shipped route: true is the same as saying nothing', () => {
-        expect(resolveAuditFile(withAudit(true), 'shipped')).toBe(trail);
+        expect(resolveAuditFile(withAudit(true), CLI_ROUTE.SHIPPED)).toBe(trail);
     });
 
     test('shipped route: off with "audit": false', () => {
-        expect(resolveAuditFile(withAudit(false), 'shipped')).toBeUndefined();
+        expect(resolveAuditFile(withAudit(false), CLI_ROUTE.SHIPPED)).toBeUndefined();
     });
 
     test('own route: off when the tool says nothing', () => {
-        expect(resolveAuditFile(withAudit(), 'own')).toBeUndefined();
+        expect(resolveAuditFile(withAudit(), CLI_ROUTE.OWN)).toBeUndefined();
     });
 
     test('own route: on only with "audit": true, in the state folder of the tool', () => {
-        expect(resolveAuditFile(withAudit(true), 'own')).toBe(trail);
+        expect(resolveAuditFile(withAudit(true), CLI_ROUTE.OWN)).toBe(trail);
     });
 
     test('own route: off with "audit": false', () => {
-        expect(resolveAuditFile(withAudit(false), 'own')).toBeUndefined();
+        expect(resolveAuditFile(withAudit(false), CLI_ROUTE.OWN)).toBeUndefined();
     });
 
     test('own route: follows the stateDir of the tool', () => {
         const project = { root, manifest: { artemis: { audit: true, stateDir: 'data' } } };
 
-        expect(resolveAuditFile(project, 'own')).toBe(path.join(root, 'data', AUDIT_FILE_NAME));
+        expect(resolveAuditFile(project, CLI_ROUTE.OWN)).toBe(
+            path.join(root, 'data', AUDIT_FILE_NAME)
+        );
     });
 
-    test.each(['own', 'shipped'] as const)(
+    test.each([CLI_ROUTE.OWN, CLI_ROUTE.SHIPPED])(
         'a value that is not true or false is the invalid-config error on the %s route',
         (route) => {
             const project = { root, manifest: { artemis: { audit: 'yes' } } };

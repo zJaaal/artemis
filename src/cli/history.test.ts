@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import { EXIT_CODE } from '../constants.js';
 import type { AuditLine } from '../models.js';
+import { RUN_MS } from '../test/constants.js';
 import { HISTORY_DEFAULT_LIMIT } from './constants.js';
 import { historyLine, parseHistoryWords, selectHistory } from './history.js';
 
@@ -11,8 +13,8 @@ const line = (overrides: Partial<AuditLine>): AuditLine => ({
     ran: true,
     dryRun: false,
     yes: false,
-    exitCode: 0,
-    ms: 10,
+    exitCode: EXIT_CODE.OK,
+    ms: RUN_MS,
     ...overrides
 });
 
@@ -111,8 +113,8 @@ describe('selectHistory', () => {
 
 describe('historyLine', () => {
     test('is the time, the command, the exit code and the arguments', () => {
-        expect(historyLine(line({ argv: ['--force', 'x'], exitCode: 1 }))).toBe(
-            '2026-11-13T10:00:00.000Z  db reset  exit 1  --force x'
+        expect(historyLine(line({ argv: ['--force', 'x'], exitCode: EXIT_CODE.FAILED }))).toBe(
+            `2026-11-13T10:00:00.000Z  db reset  exit ${EXIT_CODE.FAILED}  --force x`
         );
     });
 

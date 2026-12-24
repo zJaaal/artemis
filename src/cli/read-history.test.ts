@@ -3,9 +3,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { AUDIT_FILE_NAME } from '../constants.js';
+import { AUDIT_FILE_NAME, EXIT_CODE } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
 import type { AuditLine } from '../models.js';
+import { RUN_MS, OVER_LIMIT } from '../test/constants.js';
 import { createTempFolders } from '../test/temp.js';
 import { thrownBy } from '../test/thrown.js';
 import { HISTORY_DEFAULT_LIMIT } from './constants.js';
@@ -22,8 +23,8 @@ const line = (overrides: Partial<AuditLine> = {}): AuditLine => ({
     ran: true,
     dryRun: false,
     yes: false,
-    exitCode: 0,
-    ms: 5,
+    exitCode: EXIT_CODE.OK,
+    ms: RUN_MS,
     ...overrides
 });
 
@@ -70,7 +71,9 @@ describe('readHistory: what it returns', () => {
     });
 
     test('the default limit is HISTORY_DEFAULT_LIMIT', () => {
-        const file = trailWith(Array.from({ length: HISTORY_DEFAULT_LIMIT + 5 }, () => line()));
+        const file = trailWith(
+            Array.from({ length: HISTORY_DEFAULT_LIMIT + OVER_LIMIT }, () => line())
+        );
 
         expect(readHistory(file).entries).toHaveLength(HISTORY_DEFAULT_LIMIT);
     });

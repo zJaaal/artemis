@@ -1,4 +1,9 @@
-import { CANCELLED_MESSAGE, DESTRUCTIVE_CONFIRM_HINT, DRY_RUN_FIRST_HINT } from '../constants.js';
+import {
+    CANCELLED_MESSAGE,
+    DESTRUCTIVE_CONFIRM_HINT,
+    DRY_RUN_FIRST_HINT,
+    DESTRUCTIVE_PLAN
+} from '../constants.js';
 import { createPrompter } from '../context/context.js';
 import { CommandError } from '../errors/errors.js';
 import type {
@@ -15,10 +20,10 @@ import type {
  */
 export const planDestructive: PlanDestructiveFn = (call) => {
     if (!call.destructive || call.dryRun || call.yes) {
-        return 'run';
+        return DESTRUCTIVE_PLAN.RUN;
     }
 
-    return call.interactive ? 'ask' : 'refuse';
+    return call.interactive ? DESTRUCTIVE_PLAN.ASK : DESTRUCTIVE_PLAN.REFUSE;
 };
 
 /**
@@ -61,11 +66,11 @@ const refusal = (bin: string, id: string, supportsDryRun: boolean): CommandError
 export const confirmDestructive: ConfirmDestructiveFn = async (call) => {
     const outcome: DestructivePlan = planDestructive(call);
 
-    if (outcome === 'run') {
+    if (outcome === DESTRUCTIVE_PLAN.RUN) {
         return;
     }
 
-    if (outcome === 'refuse') {
+    if (outcome === DESTRUCTIVE_PLAN.REFUSE) {
         throw refusal(call.bin, call.id, call.supportsDryRun);
     }
 

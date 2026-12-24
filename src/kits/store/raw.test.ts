@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
+import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS, FUTURE_VERSION } from '../../test/constants.js';
 import { createFakeLockOptions } from '../../test/lock-edges.js';
 import { createTempFolders } from '../../test/temp.js';
 import { thrownBy } from '../../test/thrown.js';
@@ -11,10 +12,6 @@ import { resolveLockEdges } from './lock-options.js';
 import { inspectDocument, parseDocumentText, removeDocument } from './raw.js';
 
 const folders = createTempFolders();
-
-const HOLDER_PID = 4242;
-const DEAD_PID = 999_999;
-const TIMEOUT_MS = 100;
 
 afterEach(() => folders.cleanUp());
 
@@ -54,8 +51,8 @@ describe('inspectDocument', () => {
     });
 
     test('a file newer than any code is still read, as it is', () => {
-        expect(inspectDocument(documentWith('{"$version":99,"data":[1]}'))).toEqual({
-            version: 99,
+        expect(inspectDocument(documentWith(`{"$version":${FUTURE_VERSION},"data":[1]}`))).toEqual({
+            version: FUTURE_VERSION,
             data: [1]
         });
     });
@@ -144,7 +141,7 @@ describe('removeDocument', () => {
 
         const { options, pauses } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS,
+            timeoutMs: SHORT_TIMEOUT_MS,
             onPause: () => fs.rmSync(lock, { force: true })
         });
 
@@ -159,7 +156,7 @@ describe('removeDocument', () => {
 
         const { options } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS
+            timeoutMs: SHORT_TIMEOUT_MS
         });
 
         fs.writeFileSync(`${file}${LOCK_SUFFIX}`, `${HOLDER_PID} theirs`);
@@ -173,7 +170,7 @@ describe('removeDocument', () => {
 
         const { options } = createFakeLockOptions({
             isProcessAlive: (pid) => pid === HOLDER_PID,
-            timeoutMs: TIMEOUT_MS
+            timeoutMs: SHORT_TIMEOUT_MS
         });
 
         fs.writeFileSync(`${file}${LOCK_SUFFIX}`, `${DEAD_PID} gone`);

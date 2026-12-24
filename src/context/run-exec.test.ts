@@ -12,8 +12,18 @@ import {
     EXEC_TAIL_LINES,
     EXIT_CODE
 } from '../constants.js';
+import { isAlive } from '../test/alive.js';
 import { art, envelope } from '../test/art.js';
-import { NO_EXECUTE_MODE, NO_PERMISSION_BITS, NO_SIGNALS, ROOT_UID } from '../test/constants.js';
+import {
+    NO_EXECUTE_MODE,
+    NO_PERMISSION_BITS,
+    NO_SIGNALS,
+    ROOT_UID,
+    SHORT_TIMEOUT_MS,
+    CHILD_WAIT_MS,
+    CHILD_POLL_MS,
+    SILENT_JOB
+} from '../test/constants.js';
 import { withMode } from '../test/permissions.js';
 import { createSink } from '../test/sink.js';
 import { failure } from './run-exec.js';
@@ -28,32 +38,18 @@ afterEach(() => folders.cleanUp());
 
 const HELLO_SCRIPT = "process.stdout.write('hi\\n')";
 
-const NOISY_FAILURE =
-    "for (let i = 1; i <= 100; i++) console.log('line ' + i); process.exitCode = 1";
+const PRINTED_LINES = 100;
 
-const FOREVER_SCRIPT = 'setInterval(() => {}, 1000)';
-const SHORT_TIMEOUT_MS = '100';
+const NOISY_FAILURE = `for (let i = 1; i <= ${PRINTED_LINES}; i++) console.log('line ' + i); process.exitCode = 1`;
+
 const LONG_LINE_LENGTH = 1000;
-const POLL_MS = 20;
-const WAIT_MS = 5000;
-
-const isAlive = (pid: number): boolean => {
-    try {
-        process.kill(pid, 0);
-
-        return true;
-    } catch {
-        // ESRCH: there is no such process any more, which is the answer
-        return false;
-    }
-};
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Waits (bounded) until the process is gone, so a test never depends on how fast a kill lands. */
 const gone = async (pid: number): Promise<boolean> => {
-    for (let waited = 0; waited < WAIT_MS && isAlive(pid); waited += POLL_MS) {
-        await sleep(POLL_MS);
+    for (let waited = 0; waited < CHILD_WAIT_MS && isAlive(pid); waited += CHILD_POLL_MS) {
+        await sleep(CHILD_POLL_MS);
     }
 
     return !isAlive(pid);
@@ -144,7 +140,7 @@ describe('ctx.exec: a child that fails', () => {
     test('the tail ends with the last line the child printed', async () => {
         const failure = envelope(await art(['exec', NOISY_FAILURE, '--json']));
 
-        expect(failure.tail?.at(-1)).toBe('line 100');
+        expect(failure.tail?.at(-1)).toBe(`line ${PRINTED_LINES}`);
     });
 
     test('each tail line is cut at EXEC_TAIL_LINE_CHARS', async () => {
@@ -183,7 +179,13 @@ describe('ctx.exec: a child that fails', () => {
     });
 
     test('a timeout kills the child and fails with the time in seconds', async () => {
-        const run = await art(['exec', FOREVER_SCRIPT, '--timeout', SHORT_TIMEOUT_MS, '--json']);
+        const run = await art([
+            'exec',
+            SILENT_JOB,
+            '--timeout',
+            String(SHORT_TIMEOUT_MS),
+            '--json'
+        ]);
 
         expect(envelope(run).error).toMatch(/took longer than 0.1 s/);
     });
@@ -191,9 +193,9 @@ describe('ctx.exec: a child that fails', () => {
     test('a timeout throws even with reject: false', async () => {
         const run = await art([
             'exec',
-            FOREVER_SCRIPT,
+            SILENT_JOB,
             '--timeout',
-            SHORT_TIMEOUT_MS,
+            String(SHORT_TIMEOUT_MS),
             '--no-reject',
             '--json'
         ]);
@@ -264,7 +266,7 @@ describe('ctx.exec: a program that cannot be started', () => {
     test('is its own error with the cause, and fails even with reject: false', async () => {
         const script = path.join(folders.make('artemis-exec-'), 'run.sh');
 
-        fs.writeFileSync(script, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+        fs.writeFileSync(script, '#!/bin/sh\nexit 0\n', { mode: NO_EXECUTE_MODE });
 
         const run = await art(['exec', 'unused', '--command', script, '--no-reject', '--json']);
 

@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    FLAG_TYPE,
     SKILL_AUTHORING_MAX_BYTES,
     SKILL_MAX_DESTRUCTIVE,
     SKILL_MAX_EXAMPLES
 } from '../constants.js';
 import type { Manifest, ManifestCommand } from '../models.js';
+import { OVER_LIMIT } from '../test/constants.js';
 import { buildSkill } from './skill.js';
 
 const command = (overrides: Partial<ManifestCommand> & { id: string }): ManifestCommand => ({
@@ -144,7 +146,11 @@ describe('buildSkill: the examples', () => {
     });
 
     test('are capped at SKILL_MAX_EXAMPLES', () => {
-        const examples = Array.from({ length: SKILL_MAX_EXAMPLES + 5 }, (_, index) => `x ${index}`);
+        const examples = Array.from(
+            { length: SKILL_MAX_EXAMPLES + OVER_LIMIT },
+            (_, index) => `x ${index}`
+        );
+
         const skill = build(manifestOf([command({ id: 'x', examples })]), none);
 
         expect(skill.match(/^- `art x \d+`$/gm)).toHaveLength(SKILL_MAX_EXAMPLES);
@@ -161,7 +167,7 @@ describe('buildSkill: what it never says', () => {
                 flags: [
                     {
                         name: 'shout',
-                        type: 'boolean',
+                        type: FLAG_TYPE.BOOLEAN,
                         short: 's',
                         description: 'Loud'
                     }
@@ -236,15 +242,15 @@ describe('buildSkill: the destructive list has a ceiling', () => {
         );
 
     test('lists at most SKILL_MAX_DESTRUCTIVE commands', () => {
-        const skill = build(manifestOf(destructives(SKILL_MAX_DESTRUCTIVE + 5)), none);
+        const skill = build(manifestOf(destructives(SKILL_MAX_DESTRUCTIVE + OVER_LIMIT)), none);
 
         expect(skill.match(/^- `art drop\d+`/gm)).toHaveLength(SKILL_MAX_DESTRUCTIVE);
     });
 
     test('says how many more there are, and where to see them', () => {
-        const skill = build(manifestOf(destructives(SKILL_MAX_DESTRUCTIVE + 5)), none);
+        const skill = build(manifestOf(destructives(SKILL_MAX_DESTRUCTIVE + OVER_LIMIT)), none);
 
-        expect(skill).toContain('- and 5 more: `art help --json --brief`');
+        expect(skill).toContain(`- and ${OVER_LIMIT} more: \`art help --json --brief\``);
     });
 
     test('says nothing about more when they all fit', () => {

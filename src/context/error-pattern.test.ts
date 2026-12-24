@@ -7,6 +7,7 @@ import {
     EXIT_CODE
 } from '../constants.js';
 import { art, envelope } from '../test/art.js';
+import { SILENT_JOB } from '../test/constants.js';
 
 const TOTAL_LINES = 2000;
 const ERROR_AT = 1800;
@@ -27,8 +28,15 @@ const failure = (out: string) =>
         hint?: string;
     };
 
+/** More matches than are kept, among enough output lines to hold them. */
+const MATCHING_LINES = 50;
+const SOME_LINES = 100;
+const FEW_LINES = 10;
+const CALL_TIMEOUT_MS = '300';
+const PIECE_DELAY_MS = 150;
+
 describe('ctx.exec errorPattern: a failed child', () => {
-    test('keeps a match at line 1,800 of 2,000, where the 40-line tail cannot reach', async () => {
+    test('keeps a match at line 1,800 of 2,000, where the tail cannot reach', async () => {
         const run = await art(['exec', noisy([ERROR_AT], 1), '--pattern', '^error', '--json']);
 
         expect(failure(run.out).errorLines).toEqual([`error: line ${ERROR_AT}`]);
@@ -42,8 +50,15 @@ describe('ctx.exec errorPattern: a failed child', () => {
     });
 
     test('keeps only the first EXEC_ERROR_LINES matches', async () => {
-        const many = Array.from({ length: 50 }, (_, index) => index + 1);
-        const run = await art(['exec', noisy(many, 1, 100), '--pattern', '^error', '--json']);
+        const many = Array.from({ length: MATCHING_LINES }, (_, index) => index + 1);
+
+        const run = await art([
+            'exec',
+            noisy(many, 1, SOME_LINES),
+            '--pattern',
+            '^error',
+            '--json'
+        ]);
 
         expect(failure(run.out).errorLines).toEqual(
             many.slice(0, EXEC_ERROR_LINES).map((line) => `error: line ${line}`)
@@ -78,7 +93,7 @@ describe('ctx.exec errorPattern: a failed child', () => {
     });
 
     test('is absent when nothing matches', async () => {
-        const run = await art(['exec', noisy([], 1, 100), '--pattern', '^error', '--json']);
+        const run = await art(['exec', noisy([], 1, SOME_LINES), '--pattern', '^error', '--json']);
 
         expect(failure(run.out)).not.toHaveProperty('errorLines');
     });
@@ -90,7 +105,7 @@ describe('ctx.exec errorPattern: a failed child', () => {
     });
 
     test('is also kept on a timeout', async () => {
-        const script = "console.log('error: slow'); setInterval(() => {}, 1000)";
+        const script = `console.log('error: slow'); ${SILENT_JOB}`;
 
         const run = await art([
             'exec',
@@ -98,7 +113,7 @@ describe('ctx.exec errorPattern: a failed child', () => {
             '--pattern',
             '^error',
             '--timeout',
-            '300',
+            CALL_TIMEOUT_MS,
             '--json'
         ]);
 
@@ -108,8 +123,7 @@ describe('ctx.exec errorPattern: a failed child', () => {
 
 describe('ctx.exec errorPattern: a timeout that exits 0', () => {
     // The child catches SIGTERM and exits 0: Artemis still stopped it for taking too long
-    const POLITE =
-        "process.on('SIGTERM', () => process.exit(0)); console.log('error: slow'); setInterval(() => {}, 1000)";
+    const POLITE = `process.on('SIGTERM', () => process.exit(0)); console.log('error: slow'); ${SILENT_JOB}`;
 
     test('keeps the matching lines, though the exit code is 0', async () => {
         const run = await art([
@@ -118,7 +132,7 @@ describe('ctx.exec errorPattern: a timeout that exits 0', () => {
             '--pattern',
             '^error',
             '--timeout',
-            '300',
+            CALL_TIMEOUT_MS,
             '--json'
         ]);
 
@@ -132,7 +146,7 @@ describe('ctx.exec errorPattern: a timeout that exits 0', () => {
 
 describe('ctx.exec errorPattern: a long line that arrives in pieces', () => {
     const LONG = EXEC_TAIL_LINE_CHARS * 4;
-    const PIECES = `process.stdout.write('x'.repeat(${LONG})); setTimeout(() => { process.stdout.write('FATAL\\n'); process.exitCode = 1 }, 150)`;
+    const PIECES = `process.stdout.write('x'.repeat(${LONG})); setTimeout(() => { process.stdout.write('FATAL\\n'); process.exitCode = 1 }, ${PIECE_DELAY_MS})`;
 
     test('is matched whole, and only the kept line is cut', async () => {
         const run = await art(['exec', PIECES, '--pattern', `^x{${LONG}}FATAL$`, '--json']);
@@ -143,7 +157,7 @@ describe('ctx.exec errorPattern: a long line that arrives in pieces', () => {
 
 describe('ctx.exec errorPattern: what does not fail', () => {
     test('a successful child has no errorLines, even when lines match', async () => {
-        const run = await art(['exec', noisy([5], 0, 10), '--pattern', '^error', '--json']);
+        const run = await art(['exec', noisy([5], 0, FEW_LINES), '--pattern', '^error', '--json']);
 
         expect(envelope(run).result).toEqual({ code: 0, output: '', skipped: false });
     });
@@ -151,7 +165,7 @@ describe('ctx.exec errorPattern: what does not fail', () => {
     test('with reject: false a non-zero exit returns the matching lines', async () => {
         const run = await art([
             'exec',
-            noisy([3], 2, 10),
+            noisy([3], 2, FEW_LINES),
             '--pattern',
             '^error',
             '--no-reject',
@@ -169,7 +183,7 @@ describe('ctx.exec errorPattern: what does not fail', () => {
     test('with reject: false and nothing matching the key is left out', async () => {
         const run = await art([
             'exec',
-            noisy([], 2, 10),
+            noisy([], 2, FEW_LINES),
             '--pattern',
             '^error',
             '--no-reject',
@@ -191,7 +205,7 @@ describe('ctx.exec errorPattern: text mode', () => {
     });
 
     test('prints nothing of them when the child showed its output itself', async () => {
-        const run = await art(['exec', noisy([5], 1, 10), '--pattern', '^error']);
+        const run = await art(['exec', noisy([5], 1, FEW_LINES), '--pattern', '^error']);
 
         expect(run.err).not.toContain('Error lines');
     });

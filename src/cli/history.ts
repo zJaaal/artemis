@@ -15,7 +15,8 @@ import {
     HISTORY_LIMIT_PREFIX,
     HISTORY_USAGE_LINE,
     HISTORY_WORD,
-    POSITIVE_INTEGER
+    POSITIVE_INTEGER,
+    HISTORY_MIN_LIMIT
 } from './constants.js';
 
 // Pure: the words after `history`, which runs to show, and how a run reads as a line of text.
@@ -27,7 +28,7 @@ const usageError = (message: string, hint: string): UsageError =>
 function limitOf(value: string | undefined): number {
     if (value === undefined || !POSITIVE_INTEGER.test(value)) {
         throw usageError(
-            `${HISTORY_FLAGS.limit} needs a whole number, 1 or more${value === undefined ? '' : `, but got "${value}"`}`,
+            `${HISTORY_FLAGS.limit} needs a whole number, ${HISTORY_MIN_LIMIT} or more${value === undefined ? '' : `, but got "${value}"`}`,
             HISTORY_LIMIT_HINT
         );
     }

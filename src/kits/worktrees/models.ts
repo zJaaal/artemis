@@ -1,6 +1,7 @@
 // Types of the worktrees kit: no type lives in a logic file.
 
 import type { Doc } from '../store/models.js';
+import type { SLOT_RESULT } from './constants.js';
 
 export type WorktreeMeta = Record<string, unknown>;
 
@@ -111,9 +112,13 @@ export type PortsInUseFn = (ports: readonly number[]) => ReadonlySet<number>;
 /** A candidate slot that was skipped, and the ports that blocked it, by key. */
 export type BlockedSlot = { slot: number; inUse: { key: string; port: number }[] };
 
+export type SlotResultKind = (typeof SLOT_RESULT)[keyof typeof SLOT_RESULT];
+
 /** What the search for a new slot found: a free one, none left, or every free one blocked by a port in use. */
 export type SlotChoice =
-    { kind: 'slot'; slot: number } | { kind: 'full' } | { kind: 'blocked'; blocked: BlockedSlot[] };
+    | { kind: typeof SLOT_RESULT.SLOT; slot: number }
+    | { kind: typeof SLOT_RESULT.FULL }
+    | { kind: typeof SLOT_RESULT.BLOCKED; blocked: BlockedSlot[] };
 
 /** What the slot search needs to know about the app. */
 export type SlotSearch = Pick<KitConfig, 'ports' | 'slotStep' | 'maxSlots'>;

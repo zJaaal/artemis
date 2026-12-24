@@ -1,6 +1,13 @@
 import path from 'node:path';
 
-import { MANIFEST_FILE, UNKNOWN_VERSION_TEXT } from '../constants.js';
+import {
+    MANIFEST_FILE,
+    UNKNOWN_VERSION_TEXT,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK,
+    HIDDEN_BY,
+    DEFAULT_COMMANDS_FOLDER
+} from '../constants.js';
 import type {
     DoctorCheck,
     DoctorFacts,
@@ -8,34 +15,38 @@ import type {
     HiddenWord,
     RunDoctorFn
 } from '../models.js';
-import { DOCTOR_SINGULAR_FAILED } from './constants.js';
+import { DOCTOR_SINGULAR_FAILED, MODULE_TYPE } from './constants.js';
 import { healthChecks } from './health.js';
 import { installedCheck, rangeCheck, rangeOf } from './install-checks.js';
 
 // Pure: every check of `art doctor` from what the edges read. A `warn` or a `fail` always has a `fix`.
 
 const versionCheck = ({ running }: DoctorFacts): DoctorCheck => ({
-    id: 'version',
-    status: 'ok',
+    id: DOCTOR_CHECK.VERSION,
+    status: DOCTOR_STATUS.OK,
     message: `art ${running.version ?? UNKNOWN_VERSION_TEXT} (${running.root})`
 });
 
 const projectCheck = ({ project }: DoctorFacts): DoctorCheck =>
     project
-        ? { id: 'project', status: 'ok', message: path.join(project.root, MANIFEST_FILE) }
+        ? {
+              id: DOCTOR_CHECK.PROJECT,
+              status: DOCTOR_STATUS.OK,
+              message: path.join(project.root, MANIFEST_FILE)
+          }
         : {
-              id: 'project',
-              status: 'fail',
+              id: DOCTOR_CHECK.PROJECT,
+              status: DOCTOR_STATUS.FAIL,
               message: 'No project found from this folder.',
               fix: 'Run art init in your project folder, or go to one.'
           };
 
 const moduleCheck = ({ project }: DoctorFacts): DoctorCheck =>
-    project?.manifest.type === 'module'
-        ? { id: 'module', status: 'ok', message: '"type": "module" is set.' }
+    project?.manifest.type === MODULE_TYPE
+        ? { id: DOCTOR_CHECK.MODULE, status: DOCTOR_STATUS.OK, message: '"type": "module" is set.' }
         : {
-              id: 'module',
-              status: 'warn',
+              id: DOCTOR_CHECK.MODULE,
+              status: DOCTOR_STATUS.WARN,
               message: `${MANIFEST_FILE} does not say "type": "module". Command files are ES modules, so Node prints a warning for each one.`,
               fix: `Add "type": "module" to ${MANIFEST_FILE}.`
           };
@@ -43,8 +54,8 @@ const moduleCheck = ({ project }: DoctorFacts): DoctorCheck =>
 function commandsCheck({ commands }: DoctorFacts): DoctorCheck {
     if (commands?.problem !== undefined) {
         return {
-            id: 'commands',
-            status: 'fail',
+            id: DOCTOR_CHECK.COMMANDS,
+            status: DOCTOR_STATUS.FAIL,
             message: commands.problem,
             fix: `Fix the "artemis" key in ${MANIFEST_FILE}.`
         };
@@ -52,8 +63,8 @@ function commandsCheck({ commands }: DoctorFacts): DoctorCheck {
 
     if (commands === undefined || !commands.exists) {
         return {
-            id: 'commands',
-            status: 'fail',
+            id: DOCTOR_CHECK.COMMANDS,
+            status: DOCTOR_STATUS.FAIL,
             message: commands
                 ? `The commands folder ${commands.dir} is not there.`
                 : 'The commands folder is not there.',
@@ -63,25 +74,29 @@ function commandsCheck({ commands }: DoctorFacts): DoctorCheck {
 
     if (commands.warnings.length) {
         return {
-            id: 'commands',
-            status: 'fail',
+            id: DOCTOR_CHECK.COMMANDS,
+            status: DOCTOR_STATUS.FAIL,
             message: commands.warnings.join('; '),
             fix: 'Fix or remove the files listed, and rename an alias that is already taken.'
         };
     }
 
-    return { id: 'commands', status: 'ok', message: `Every command in ${commands.dir} loads.` };
+    return {
+        id: DOCTOR_CHECK.COMMANDS,
+        status: DOCTOR_STATUS.OK,
+        message: `Every command in ${commands.dir} loads.`
+    };
 }
 
 const hiddenFix = ({ word, by, target }: HiddenWord, dir: string): string => {
     const built = `art ${word} runs the built-in.`;
 
     switch (by) {
-        case 'file':
+        case HIDDEN_BY.FILE:
             return `Rename ${dir}/${word}.js; ${built}`;
-        case 'folder':
+        case HIDDEN_BY.FOLDER:
             return `Rename the folder ${dir}/${word}; ${built}`;
-        case 'topic-alias':
+        case HIDDEN_BY.TOPIC_ALIAS:
             return `Remove "${word}" from the aliases of topic "${target}"; ${built}`;
         default:
             return `Remove "${word}" from the aliases of "${target}"; ${built}`;
@@ -89,51 +104,61 @@ const hiddenFix = ({ word, by, target }: HiddenWord, dir: string): string => {
 };
 
 function hiddenName({ word, by, target }: HiddenWord): string {
-    if (by === 'topic-alias') {
+    if (by === HIDDEN_BY.TOPIC_ALIAS) {
         return `"${word}" (an alias of topic "${target}")`;
     }
 
-    return by === 'alias' ? `"${word}" (an alias of "${target}")` : `"${word}"`;
+    return by === HIDDEN_BY.ALIAS ? `"${word}" (an alias of "${target}")` : `"${word}"`;
 }
 
 function wordsCheck({ hiddenWords, commands }: DoctorFacts): DoctorCheck {
     if (!hiddenWords.length) {
-        return { id: 'words', status: 'ok', message: 'No command hides a word of this binary.' };
+        return {
+            id: DOCTOR_CHECK.WORDS,
+            status: DOCTOR_STATUS.OK,
+            message: 'No command hides a word of this binary.'
+        };
     }
 
     return {
-        id: 'words',
-        status: 'warn',
+        id: DOCTOR_CHECK.WORDS,
+        status: DOCTOR_STATUS.WARN,
         message: `A command, topic or alias called ${hiddenWords.map(hiddenName).join(', ')} is hidden by the word of this binary: it cannot be run through here.`,
-        fix: hiddenWords.map((hidden) => hiddenFix(hidden, commands?.dir ?? 'commands')).join(' ')
+        fix: hiddenWords
+            .map((hidden) => hiddenFix(hidden, commands?.dir ?? DEFAULT_COMMANDS_FOLDER))
+            .join(' ')
     };
 }
 
 function stateCheck({ state }: DoctorFacts): DoctorCheck {
     if (state?.problem !== undefined) {
         return {
-            id: 'state',
-            status: 'warn',
+            id: DOCTOR_CHECK.STATE,
+            status: DOCTOR_STATUS.WARN,
             message: state.problem,
             fix: `Fix "artemis".stateDir in ${MANIFEST_FILE}.`
         };
     }
 
     if (state === undefined || !state.exists) {
-        return { id: 'state', status: 'ok', message: 'No state folder yet.' };
+        return {
+            id: DOCTOR_CHECK.STATE,
+            status: DOCTOR_STATUS.OK,
+            message: 'No state folder yet.'
+        };
     }
 
     if (!state.unreadable.length) {
         return {
-            id: 'state',
-            status: 'ok',
+            id: DOCTOR_CHECK.STATE,
+            status: DOCTOR_STATUS.OK,
             message: `Every document in ${state.dir} can be read.`
         };
     }
 
     return {
-        id: 'state',
-        status: 'warn',
+        id: DOCTOR_CHECK.STATE,
+        status: DOCTOR_STATUS.WARN,
         message: state.unreadable.map(({ error }) => error).join('; '),
         fix: state.unreadable.map(({ name }) => `art state ${name} --reset`).join('; ')
     };
@@ -172,7 +197,7 @@ export const runDoctor: RunDoctorFn = (facts) => {
 
 /** What a doctor that found a failure says: "1 check failed" or "N checks failed", the first fix, every check. */
 export const doctorFailure: DoctorFailureFn = (checks) => {
-    const failed = checks.filter((check) => check.status === 'fail');
+    const failed = checks.filter((check) => check.status === DOCTOR_STATUS.FAIL);
 
     if (!failed.length) {
         return undefined;

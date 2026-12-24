@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
+import { INIT_STEP } from '../constants.js';
 import { CommandError } from '../errors/errors.js';
 import type { InitInput } from '../models.js';
 import { at } from '../test/paths.js';
@@ -43,7 +44,7 @@ const withManifest = (text: string, overrides: Partial<InitInput> = {}): InitInp
     });
 
 const fileStep = (plan: ReturnType<typeof planInit>, file: string) =>
-    plan.steps.find((step) => step.kind === 'file' && step.path === file);
+    plan.steps.find((step) => step.kind === INIT_STEP.FILE && step.path === file);
 
 describe('packageNameFor', () => {
     test('is the folder name, lowercase', () => {
@@ -91,7 +92,7 @@ describe('planInit: a folder with nothing in it', () => {
     test('the new package.json is named after the folder, private, a module, and declares the project', () => {
         const step = fileStep(planInit(fresh()), at('/work/My App/package.json'));
 
-        expect(JSON.parse(step?.kind === 'file' ? step.text : '{}')).toEqual({
+        expect(JSON.parse(step?.kind === INIT_STEP.FILE ? step.text : '{}')).toEqual({
             name: 'my-app',
             private: true,
             type: 'module',
@@ -102,7 +103,7 @@ describe('planInit: a folder with nothing in it', () => {
     test('the sample command is the one in the constants, so `hello` works at once', () => {
         const step = fileStep(planInit(fresh()), at('/work/My App/commands/hello.js'));
 
-        expect(step?.kind === 'file' && step.text).toBe(SAMPLE_COMMAND_SOURCE);
+        expect(step?.kind === INIT_STEP.FILE && step.text).toBe(SAMPLE_COMMAND_SOURCE);
     });
 
     test('has nothing to warn about, nothing was there to keep', () => {
@@ -118,7 +119,7 @@ describe('planInit: a package.json that already exists', () => {
     test('only gains the artemis key, at the end, and keeps every other key', () => {
         const step = fileStep(planInit(withManifest(text)), at('/work/My App/package.json'));
 
-        expect(JSON.parse(step?.kind === 'file' ? step.text : '{}')).toEqual({
+        expect(JSON.parse(step?.kind === INIT_STEP.FILE ? step.text : '{}')).toEqual({
             name: 'app',
             version: '1.0.0',
             type: 'module',
@@ -129,7 +130,7 @@ describe('planInit: a package.json that already exists', () => {
     test('changes nothing but the one added line: indentation and final newline are kept', () => {
         const step = fileStep(planInit(withManifest(text)), at('/work/My App/package.json'));
 
-        expect(step?.kind === 'file' && step.text).toBe(
+        expect(step?.kind === INIT_STEP.FILE && step.text).toBe(
             '{\n    "name": "app",\n    "version": "1.0.0",\n    "type": "module",\n    "artemis": { "commandsDir": "commands" }\n}\n'
         );
     });
@@ -137,7 +138,7 @@ describe('planInit: a package.json that already exists', () => {
     test('the edit of an existing package.json is the one deliberate rewrite; new files are created', () => {
         const plan = planInit(withManifest(text));
 
-        expect(plan.steps.map((step) => step.kind === 'file' && step.mode)).toEqual([
+        expect(plan.steps.map((step) => step.kind === INIT_STEP.FILE && step.mode)).toEqual([
             'update',
             false,
             'create'
@@ -150,7 +151,7 @@ describe('planInit: a package.json that already exists', () => {
             at('/work/My App/package.json')
         );
 
-        expect(step?.kind === 'file' && step.text.endsWith('\n')).toBe(false);
+        expect(step?.kind === INIT_STEP.FILE && step.text.endsWith('\n')).toBe(false);
     });
 
     test('is left alone when it already declares the project', () => {
@@ -196,7 +197,7 @@ describe('planInit: the commands folder', () => {
         );
 
         expect(
-            plan.steps.filter((step) => step.kind === 'folder').map((step) => step.path)
+            plan.steps.filter((step) => step.kind === INIT_STEP.FOLDER).map((step) => step.path)
         ).toEqual([at('/work/My App/tools')]);
     });
 });

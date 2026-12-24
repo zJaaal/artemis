@@ -5,7 +5,8 @@ import {
     RESERVED_SHORTS,
     SHORT_FLAG_LENGTH,
     TOPIC_TAG,
-    TOPIC_WORD_PATTERN
+    TOPIC_WORD_PATTERN,
+    FLAG_TYPE
 } from '../constants.js';
 import type {
     ArgDefinition,
@@ -74,7 +75,7 @@ const isMultiCharacterShort = (flag: FlagDefinition): boolean =>
 
 /** What the default of a flag has to be for the parser to accept it. */
 function expectedDefault({ type, multiple }: FlagDefinition): string {
-    if (type === 'boolean') {
+    if (type === FLAG_TYPE.BOOLEAN) {
         return 'a boolean';
     }
 
@@ -86,7 +87,7 @@ function hasDefaultOfWrongType({ type, multiple, default: value }: FlagDefinitio
         return false;
     }
 
-    if (type === 'boolean') {
+    if (type === FLAG_TYPE.BOOLEAN) {
         return typeof value !== 'boolean';
     }
 

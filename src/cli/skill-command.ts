@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { EXIT_CODE, NOT_INTERACTIVE_MESSAGE, POSIX_SEPARATOR } from '../constants.js';
+import { EXIT_CODE, NOT_INTERACTIVE_MESSAGE, POSIX_SEPARATOR, CLI_ROUTE } from '../constants.js';
 import { createPrompter } from '../context/context.js';
 import { discover } from '../discover/discover.js';
 import { isFolder, makeDirectory, pathExists, readManifest, writeText } from '../edges/files.js';
@@ -57,13 +57,13 @@ export const skillCommand: SkillCommandFn = async (words, options, cwd) => {
         return EXIT_CODE.OK;
     }
 
-    const project = findProject(cwd, readManifest, isFolder, 'shipped');
+    const project = findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
 
     if (!project) {
-        throw noProjectError(cwd, 'shipped');
+        throw noProjectError(cwd, CLI_ROUTE.SHIPPED);
     }
 
-    const { bin, commandsDir } = resolveSettings(project, 'shipped');
+    const { bin, commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
 
     if (shadowsWord(commandsDir, SKILL_WORD) && !parsed.quiet) {
         io.stderr.write(`Warning: ${SKILL_SHADOW_WARNING}\n`);

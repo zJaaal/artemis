@@ -22,7 +22,8 @@ import {
     STYLE_CODES,
     TABLE_GAP,
     TABLE_INDENT,
-    USAGE_REPEAT
+    USAGE_REPEAT,
+    FLAG_TYPE
 } from '../constants.js';
 import { canDestroy } from '../utils/can-destroy.js';
 import { isWithin, topicPrefixes } from '../utils/topics.js';
@@ -92,7 +93,7 @@ const argToken = (arg: ArgDefinition): string => {
 /** `[--all]`, `[--older-than <value>]`, `[--mode <a|b>]`, and `...` after the bracket when repeatable. */
 function flagToken(name: string, flag: FlagDefinition): string {
     const value = flag.choices ? flag.choices.join(CHOICE_SEPARATOR) : 'value';
-    const body = flag.type === 'string' ? `--${name} <${value}>` : `--${name}`;
+    const body = flag.type === FLAG_TYPE.STRING ? `--${name} <${value}>` : `--${name}`;
 
     return `[${body}]${flag.multiple ? USAGE_REPEAT : ''}`;
 }
@@ -146,7 +147,7 @@ function flagNotes(flag: FlagDefinition): string[] {
 
 function flagLabel(name: string, flag: FlagDefinition): string {
     const short = flag.short ? `-${flag.short}, ` : '';
-    const value = flag.type === 'string' ? ' <value>' : '';
+    const value = flag.type === FLAG_TYPE.STRING ? ' <value>' : '';
 
     return `${short}--${name}${value}`;
 }

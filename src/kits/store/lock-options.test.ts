@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
+import { VERY_SHORT_TIMEOUT_MS } from '../../test/constants.js';
 import { LOCK_TIMEOUT_MS } from './constants.js';
 import { isProcessAlive, now, pause, sleep } from './lock-edges.js';
 import { resolveLockEdges } from './lock-options.js';
 
 const FIXED_NOW_MS = 1_700_000_000_000;
-const SHORT_TIMEOUT_MS = 50;
 
 describe('resolveLockEdges', () => {
     test('the process id is this process', () => {
@@ -28,8 +28,8 @@ describe('resolveLockEdges', () => {
     });
 
     test('lockTimeoutMs sets the timeout', () => {
-        expect(resolveLockEdges({ lockTimeoutMs: SHORT_TIMEOUT_MS }).timeoutMs).toBe(
-            SHORT_TIMEOUT_MS
+        expect(resolveLockEdges({ lockTimeoutMs: VERY_SHORT_TIMEOUT_MS }).timeoutMs).toBe(
+            VERY_SHORT_TIMEOUT_MS
         );
     });
 
@@ -46,9 +46,9 @@ describe('resolveLockEdges', () => {
     test('an injected pause is used', () => {
         const waited: number[] = [];
 
-        resolveLockEdges({ pause: (ms) => waited.push(ms) }).pause(SHORT_TIMEOUT_MS);
+        resolveLockEdges({ pause: (ms) => waited.push(ms) }).pause(VERY_SHORT_TIMEOUT_MS);
 
-        expect(waited).toEqual([SHORT_TIMEOUT_MS]);
+        expect(waited).toEqual([VERY_SHORT_TIMEOUT_MS]);
     });
 
     test('an injected sleep is used', async () => {
@@ -60,9 +60,9 @@ describe('resolveLockEdges', () => {
 
                 return Promise.resolve();
             }
-        }).sleep(SHORT_TIMEOUT_MS);
+        }).sleep(VERY_SHORT_TIMEOUT_MS);
 
-        expect(waited).toEqual([SHORT_TIMEOUT_MS]);
+        expect(waited).toEqual([VERY_SHORT_TIMEOUT_MS]);
     });
 
     test('every holder gets its own token', () => {

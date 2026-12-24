@@ -1,6 +1,6 @@
 import readline from 'node:readline';
 
-import { INTERRUPT_KEY, SHOW_CURSOR } from '../constants.js';
+import { INTERRUPT_KEY, SHOW_CURSOR, QUESTION_KIND, PROMPT_OUTCOME } from '../constants.js';
 import type { Choice, AskFn, AskQuestionFn, IsAbortFn, PromptStreams } from '../models.js';
 
 // Edge: the only place `@topcli/prompts` is loaded (and only when a command really asks) and the
@@ -26,24 +26,24 @@ export const askWithLibrary: AskFn = async (question, { stdin, stdout }, signal)
     const common = { stdin, stdout, signal };
 
     switch (question.kind) {
-        case 'confirm':
+        case QUESTION_KIND.CONFIRM:
             return confirm(question.message, {
                 ...common,
                 initial: question.options.initial ?? false
             });
-        case 'text':
+        case QUESTION_KIND.TEXT:
             return text(question.message, {
                 ...common,
                 ...(question.options.initial === undefined
                     ? {}
                     : { defaultValue: question.options.initial })
             });
-        case 'select':
+        case QUESTION_KIND.SELECT:
             return select(question.message, {
                 ...common,
                 choices: question.options.choices.map(toLibraryChoice)
             });
-        case 'multiselect':
+        case QUESTION_KIND.MULTISELECT:
             return multiselect(question.message, {
                 ...common,
                 choices: question.options.choices.map(toLibraryChoice),
@@ -76,7 +76,7 @@ export const askQuestion: AskQuestionFn = async (question, streams = processStre
 
     try {
         return {
-            kind: 'answered',
+            kind: PROMPT_OUTCOME.ANSWERED,
             answer: await askWithLibrary(question, streams, controller.signal)
         };
     } catch (error) {
@@ -84,7 +84,7 @@ export const askQuestion: AskQuestionFn = async (question, streams = processStre
             // The library's confirm leaves the cursor hidden when it is aborted (seen in a pty).
             stdout.write(SHOW_CURSOR);
 
-            return { kind: 'cancelled' };
+            return { kind: PROMPT_OUTCOME.CANCELLED };
         }
 
         throw error;
