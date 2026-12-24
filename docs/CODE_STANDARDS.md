@@ -27,6 +27,14 @@ An entry file only re-exports. A module that both decides and does I/O is two mo
     export type ExitCode = (typeof EXIT_CODE)[keyof typeof EXIT_CODE];
     ```
 
+    A set of string values (a `kind`, a status, a mode) is an `as const` object too, never an inline union or a
+    bare literal in logic:
+
+    ```ts
+    export const DOCTOR_STATUS = { OK: 'ok', WARN: 'warn', FAIL: 'fail' } as const;
+    export type DoctorStatus = (typeof DOCTOR_STATUS)[keyof typeof DOCTOR_STATUS];
+    ```
+
 - No `any`. Use `unknown` and narrow. No `as unknown as` to force a type.
 - Let TypeScript infer obvious types; annotate parameters, return types of exported functions and the public
   API.
@@ -163,7 +171,8 @@ ESLint also rejects `any` (`@typescript-eslint/no-explicit-any`) and enums (`no-
 
 Run before every PR (the `review-standards` skill automates it):
 
-- [ ] Types in `models`, constants in `constants`; no magic numbers, no enums, no `any`
+- [ ] Types in `models`, constants in `constants`; no magic numbers, no enums (sets of values, strings
+      included, are `as const` objects), no `any`
 - [ ] Entry files only re-export; logic is pure where it can be
 - [ ] No nested loops, no unnamed long conditions, no long one-liners
 - [ ] No silent catches; locks, temp files and children released in `finally`
