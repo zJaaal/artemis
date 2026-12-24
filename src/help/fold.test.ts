@@ -7,7 +7,7 @@ import { discover } from '../discover/discover.js';
 import { briefListing, manifest } from './help.js';
 import type { BriefManifest } from '../models.js';
 import { art, envelope } from '../test/art.js';
-import { BRIEF_FOLDED_MAX_BYTES } from '../test/constants.js';
+import { BRIEF_FOLDED_MAX_BYTES, SLOW_TEST_TIMEOUT_MS } from '../test/constants.js';
 import { writeGeneratedCommands } from '../test/generated-commands.js';
 import { createTempFolders } from '../test/temp.js';
 
@@ -42,7 +42,7 @@ const briefOf = async (commandsDir: string, ...words: string[]): Promise<BriefMa
     envelope(await art(['help', ...words, '--json', '--brief'], { commandsDir }))
         .result as BriefManifest;
 
-describe('help --brief: folding', () => {
+describe('help --brief: folding', { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
     test('a project of exactly BRIEF_FOLD_THRESHOLD commands lists them all', async () => {
         const brief = await briefOf(projectOf(BRIEF_FOLD_THRESHOLD));
 

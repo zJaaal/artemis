@@ -104,6 +104,8 @@ export const TEN_MINUTES_MS = 600_000;
 /** How long a test waits for a child to do something, and how often it looks. */
 export const CHILD_WAIT_MS = 5000;
 export const CHILD_POLL_MS = 20;
+/** The limit of a test that writes and loads hundreds of command files: a slow runner passes 5 s. */
+export const SLOW_TEST_TIMEOUT_MS = 30_000;
 /** A script for a child that runs until it is ended, and prints nothing. */
 export const SILENT_JOB = 'setInterval(() => {}, 1000)';
 
