@@ -37,7 +37,7 @@ A marked block, which Artemis owns, in AGENTS.md (and CLAUDE.md, see part 2):
 
 ```markdown
 <!-- art:commands (written by art: run `npx art agents` to update it, edits inside are replaced) -->
-Call the one you need directly, with `--json`; `npx art help <command> --json` gives one command in full.
+Every command is listed here: call the one you need directly, with `--json`, without `help --json --brief` first. `npx art help <command> --json` gives one command in full when its usage line is not enough.
 
 - `npx art db reset [--keep-uploads]` Drop the local database (destructive, --dry-run)
 - `npx art db status` Show applied and pending database migrations
@@ -285,3 +285,4 @@ The README token claims change on that result, in a separate change. The measure
 - **Named `agents`** (owner, 2026-12-24): it says the file it writes and who it is for. It reserves the word, so `doctor`'s words check warns about a project command with that name.
 - **`art new` refreshes on its own,** so an agent that adds commands keeps the list right without being told. It never creates the block: only `art agents` does.
 - **The block explains itself:** its first line tells the agent to call directly, whatever the pointer around it says.
+- **The lead line says not to run `help --json --brief` first** (benchmark, 2026-12-24). Below a pointer that says "Start with `help --json --brief`", Haiku 5.5 still ran discovery in 10 of 50 runs and spent 7% more tokens than with a hand-made list. With this line it ran discovery in none and spent 0.93 M tokens against 0.96 M for scripts with a hand-written list.
