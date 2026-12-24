@@ -3,14 +3,27 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { EXIT_CODE, HEALTH_PREVIEW_RUNS, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
+import {
+    EXIT_CODE,
+    HEALTH_PREVIEW_RUNS,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK,
+    LISTING_START_LINE
+} from '../constants.js';
 import type { DoctorCheck } from '../models.js';
 import { RUN_MS } from '../test/constants.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
 import type { Envelope } from '../test/models.js';
-import { DOCTOR_FIX_INDENT } from './constants.js';
+import {
+    DOCTOR_FIX_INDENT,
+    LISTING_NONE,
+    LISTING_NOT_CHECKED,
+    LISTING_OUTDATED_FIX,
+    LISTING_UNREADABLE_FIX,
+    LISTING_UP_TO_DATE
+} from './constants.js';
 import { cli } from './index.js';
 
 const folders = createTempFolders();
@@ -53,8 +66,8 @@ const newProject = (
     return root;
 };
 
-/** version, range, installed, project, module, commands, words, state and the history check. */
-const HEALTHY_CHECKS = 9;
+/** version, range, installed, project, module, commands, words, listing, state and the history check. */
+const HEALTHY_CHECKS = 10;
 
 describe('art doctor: a healthy project', () => {
     test('exits 0', async () => {
@@ -480,5 +493,112 @@ describe('art doctor: a fix with one line per command', () => {
         expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.HISTORY_FAILING)?.fix).toBe(
             'hello: Run art history hello to see the errors.\nother: Run art history other to see the errors.'
         );
+    });
+});
+
+describe('art doctor: the listing check', () => {
+    const listingOf = async (cwd: string) =>
+        checksOf((await art(['doctor', '--json'], cwd)).out).find(
+            (check) => check.id === DOCTOR_CHECK.LISTING
+        );
+
+    const listedProject = async (): Promise<string> => {
+        const root = newProject();
+
+        await art(['agents'], root);
+
+        return root;
+    };
+
+    const addCommand = (root: string): void =>
+        writeCommand(path.join(root, 'commands'), 'added', commandSource('aliases: []'));
+
+    test('is ok and not checked when there is no commands folder', async () => {
+        const root = newProject();
+
+        fs.rmSync(path.join(root, 'commands'), { recursive: true });
+
+        expect(await listingOf(root)).toMatchObject({
+            status: DOCTOR_STATUS.OK,
+            message: LISTING_NOT_CHECKED
+        });
+    });
+
+    test('is not checked with a bad "artemis" key', async () => {
+        const root = newProject({ type: 'module', artemis: { commandsDir: 1 } });
+
+        expect((await listingOf(root))?.message).toBe(LISTING_NOT_CHECKED);
+    });
+
+    test('says there is no listing', async () => {
+        expect((await listingOf(newProject()))?.message).toBe(LISTING_NONE);
+    });
+
+    test('says it is up to date', async () => {
+        expect((await listingOf(await listedProject()))?.message).toBe(LISTING_UP_TO_DATE);
+    });
+
+    test('warns that it is out of date', async () => {
+        const root = await listedProject();
+
+        addCommand(root);
+
+        expect(await listingOf(root)).toMatchObject({
+            status: DOCTOR_STATUS.WARN,
+            message: 'The command listing in AGENTS.md is out of date.',
+            fix: LISTING_OUTDATED_FIX
+        });
+    });
+
+    test('an out of date listing does not make doctor fail', async () => {
+        const root = await listedProject();
+
+        addCommand(root);
+
+        expect((await art(['doctor'], root)).code).toBe(EXIT_CODE.OK);
+    });
+
+    test('warns about a block with no end marker', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(path.join(root, 'AGENTS.md'), `${LISTING_START_LINE}\n`);
+
+        expect(await listingOf(root)).toMatchObject({
+            status: DOCTOR_STATUS.WARN,
+            message: 'The command listing in AGENTS.md has no end marker.'
+        });
+    });
+
+    test('warns about an AGENTS.md that cannot be read', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(path.join(root, 'AGENTS.md'));
+
+        expect(await listingOf(root)).toMatchObject({
+            status: DOCTOR_STATUS.WARN,
+            message: expect.stringMatching(/^Cannot read AGENTS\.md: /),
+            fix: LISTING_UNREADABLE_FIX
+        });
+    });
+
+    test('gives two files in different states a sentence each', async () => {
+        const root = await listedProject();
+
+        addCommand(root);
+        fs.writeFileSync(path.join(root, 'CLAUDE.md'), `${LISTING_START_LINE}\n`);
+
+        expect((await listingOf(root))?.message).toBe(
+            'The command listing in AGENTS.md is out of date; The command listing in CLAUDE.md has no end marker.'
+        );
+    });
+
+    test('from a subfolder checks the files of the project root', async () => {
+        const root = await listedProject();
+        const deep = path.join(root, 'src');
+
+        fs.mkdirSync(deep);
+        addCommand(root);
+
+        expect((await listingOf(deep))?.status).toBe(DOCTOR_STATUS.WARN);
     });
 });

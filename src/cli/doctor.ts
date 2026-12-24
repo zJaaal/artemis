@@ -18,6 +18,7 @@ import type {
 import { DOCTOR_SINGULAR_FAILED, MODULE_TYPE } from './constants.js';
 import { healthChecks } from './health.js';
 import { installedCheck, rangeCheck, rangeOf } from './install-checks.js';
+import { listingCheck } from './listing.js';
 
 // Pure: every check of `art doctor` from what the edges read. A `warn` or a `fail` always has a `fix`.
 
@@ -184,6 +185,7 @@ export const runDoctor: RunDoctorFn = (facts) => {
         moduleCheck(facts),
         commandsCheck(facts),
         wordsCheck(facts),
+        ...(facts.listing ? [{ id: DOCTOR_CHECK.LISTING, ...listingCheck(facts.listing) }] : []),
         stateCheck(facts),
         ...(facts.history
             ? healthChecks({

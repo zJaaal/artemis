@@ -675,6 +675,7 @@ export const DOCTOR_CHECK = {
     MODULE: 'module',
     COMMANDS: 'commands',
     WORDS: 'words',
+    LISTING: 'listing',
     STATE: 'state',
     HISTORY: 'history',
     HISTORY_FAILING: 'history-failing',

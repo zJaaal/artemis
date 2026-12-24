@@ -446,3 +446,104 @@ describe('art new: every variant of the stub is a command that loads and runs', 
         expect((await art(['x', 'y', '--help'], root)).out).toContain('x y');
     });
 });
+
+describe('art new: the command listing', () => {
+    const agentsFile = (root: string): string => path.join(root, 'AGENTS.md');
+    const ADD = ['new', 'added', '--description', 'x'];
+
+    const listedProject = async (): Promise<string> => {
+        const root = newProject();
+
+        await art(['agents'], root);
+
+        return root;
+    };
+
+    test('refreshes an existing block and says so', async () => {
+        const root = await listedProject();
+        const { out } = await art(ADD, root);
+
+        expect([out, fs.readFileSync(agentsFile(root), 'utf8')]).toEqual([
+            expect.stringContaining(`\nUpdated the command listing in ${agentsFile(root)}\n`),
+            expect.stringContaining('`npx art added` x')
+        ]);
+    });
+
+    test('and, under --json, the result has listing', async () => {
+        const root = await listedProject();
+        const { out } = await art([...ADD, '--json'], root);
+
+        expect(envelope(out).result).toMatchObject({ listing: [agentsFile(root)] });
+    });
+
+    test('a block that is already equal leaves listing out of the result', async () => {
+        const root = await listedProject();
+
+        await art(ADD, root);
+        fs.rmSync(path.join(root, 'commands', 'added.js'));
+
+        const { out } = await art([...ADD, '--json'], root);
+
+        expect(envelope(out).result).not.toHaveProperty('listing');
+    });
+
+    test('places nothing and loads nothing where there is no block', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(agentsFile(root), '# A\n');
+        writeCommand(path.join(root, 'commands'), 'bad', 'export default (');
+
+        const { err } = await art(ADD, root);
+
+        expect([err, fs.readFileSync(agentsFile(root), 'utf8')]).toEqual([
+            'Next: art added --help\n',
+            '# A\n'
+        ]);
+    });
+
+    test('a command that does not load is a warning', async () => {
+        const root = await listedProject();
+
+        writeCommand(path.join(root, 'commands'), 'bad', 'export default (');
+
+        expect((await art(ADD, root)).err).toMatch(/Warning: .*bad\.js/);
+    });
+
+    test('a block it cannot write is a warning, and it exits 0', async () => {
+        const root = await listedProject();
+
+        fs.chmodSync(agentsFile(root), 0o444);
+
+        const run = await art(ADD, root);
+
+        expect([run.code, run.err]).toEqual([
+            EXIT_CODE.OK,
+            expect.stringContaining(
+                `Warning: could not update the command listing in ${agentsFile(root)}: `
+            )
+        ]);
+    });
+
+    test('a file it cannot read is a warning, and it exits 0', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(agentsFile(root));
+
+        const run = await art(ADD, root);
+
+        expect([run.code, run.err]).toEqual([
+            EXIT_CODE.OK,
+            expect.stringContaining(
+                `Warning: could not update the command listing in ${agentsFile(root)}: `
+            )
+        ]);
+    });
+
+    test('--quiet hides the warning', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(agentsFile(root));
+
+        expect((await art([...ADD, '--quiet'], root)).err).toBe('');
+    });
+});

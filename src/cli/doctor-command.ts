@@ -30,6 +30,7 @@ import type {
     DoctorHistory,
     HiddenWord,
     Project,
+    ReadCommands,
     Style
 } from '../models.js';
 import { failureEnvelope, reportError, successEnvelope } from '../run/report.js';
@@ -46,34 +47,49 @@ import {
     DOCTOR_STATUS_LABEL
 } from './constants.js';
 import { doctorFailure, runDoctor } from './doctor.js';
+import { manifest } from '../help/help.js';
+import { readAgentFiles } from './listing-files.js';
+import { listingBlock, listingFileOf } from './listing.js';
 import { parsePlainWords } from './plain-words.js';
 import { findProject, resolveSettings, resolveStateDir } from './settings.js';
 import { wordHelp } from './word-help.js';
 
-/** The commands folder as discovery sees it. A bad "artemis" key is reported as the problem, not thrown. */
-async function readCommands(project: Project): Promise<DoctorFacts['commands']> {
+/**
+ * The commands folder as discovery sees it, and the command listing its commands give. A bad "artemis"
+ * key is reported as the problem, not thrown.
+ */
+async function readCommands(project: Project): Promise<ReadCommands> {
     try {
-        const { commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
+        const { bin, commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
 
         if (!isFolder(commandsDir)) {
-            return { dir: commandsDir, exists: false, warnings: [] };
+            return {
+                commands: { dir: commandsDir, exists: false, warnings: [] },
+                block: undefined
+            };
         }
 
         const registry = await discover(commandsDir);
 
         return {
-            dir: commandsDir,
-            exists: true,
-            warnings: registry.warnings,
-            aliases: [...registry.aliases.entries()],
-            topicAliases: [...registry.topicAliases.entries()],
-            loaded: [...registry.commands.values()].map((entry) => ({
-                id: entry.id,
-                destructive: canDestroy(entry.definition.destructive)
-            }))
+            commands: {
+                dir: commandsDir,
+                exists: true,
+                warnings: registry.warnings,
+                aliases: [...registry.aliases.entries()],
+                topicAliases: [...registry.topicAliases.entries()],
+                loaded: [...registry.commands.values()].map((entry) => ({
+                    id: entry.id,
+                    destructive: canDestroy(entry.definition.destructive)
+                }))
+            },
+            block: listingBlock(manifest(bin, registry))
         };
     } catch (error) {
-        return { dir: '', exists: false, warnings: [], problem: messageOf(error) };
+        return {
+            commands: { dir: '', exists: false, warnings: [], problem: messageOf(error) },
+            block: undefined
+        };
     }
 }
 
@@ -161,13 +177,14 @@ async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFact
             project,
             commands: undefined,
             hiddenWords: [],
+            listing: undefined,
             state: undefined,
             history: undefined,
             now: clock()
         };
     }
 
-    const commands = await readCommands(project);
+    const { commands, block } = await readCommands(project);
 
     return {
         running,
@@ -175,6 +192,10 @@ async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFact
         project,
         commands,
         hiddenWords: readHiddenWords(commands),
+        listing: {
+            files: readAgentFiles(project.root).flatMap((file) => listingFileOf(file) ?? []),
+            expected: block
+        },
         state: readState(project),
         history: readDoctorHistory(project),
         now: clock()

@@ -33,6 +33,7 @@ import type {
     ListingBlockFn,
     ListingCheckFn,
     ListingFileFact,
+    ListingFileOfFn,
     PlaceListingFn,
     VisibleManifestFn
 } from '../models.js';
@@ -201,6 +202,24 @@ export const placeListing: PlaceListingFn = (text, block, mode) => {
     }
 
     return { text, action: LISTING_ACTION.SKIP };
+};
+
+/** What `doctor` and `new` look at in a file: undefined when it has no start marker. */
+export const listingFileOf: ListingFileOfFn = (read) => {
+    if ('problem' in read) {
+        return { path: read.path, problem: read.problem };
+    }
+
+    const found = findListing(read.text);
+
+    switch (found.kind) {
+        case LISTING_KIND.COMPLETE:
+            return { path: read.path, text: found.text };
+        case LISTING_KIND.BROKEN:
+            return { path: read.path, noEnd: true };
+        default:
+            return undefined;
+    }
 };
 
 /** Whether CLAUDE.md reads AGENTS.md, so it needs no block of its own. */

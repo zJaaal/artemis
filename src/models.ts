@@ -985,6 +985,8 @@ export type DoctorFacts = {
         | undefined;
     /** The built-in words a project command, topic or alias hides, and what hides each. */
     hiddenWords: readonly HiddenWord[];
+    /** The command listing of AGENTS.md and CLAUDE.md, when there is a project. */
+    listing: ListingFacts | undefined;
     /** The audit trail, when there is a project: what it holds, or why it cannot be read. */
     history: DoctorHistory | undefined;
     /** The clock, in milliseconds, for "not run for 60 days". */
@@ -999,6 +1001,9 @@ export type DoctorFacts = {
           }
         | undefined;
 };
+
+/** What discovery found, and the command listing those commands give; `block` is undefined when they could not be read. */
+export type ReadCommands = { commands: DoctorFacts['commands']; block: string | undefined };
 
 /** The audit trail as the doctor reads it: absent, unreadable (`problem`), or the lines it holds in file order. */
 export type DoctorHistory = {
@@ -1766,6 +1771,21 @@ export type AgentsStep = { path: string; action: ListingAction; text?: string };
 export type AgentFilePathsFn = (root: string) => [agents: string, claude: string];
 export type ReadAgentFileFn = (file: string) => TextFile | undefined;
 
+/** A file the listing may live in, as read from disk: its content, or why it could not be read. */
+export type AgentFileRead = { path: string; real: string } & (
+    { text: string } | { problem: string }
+);
+
+export type ReadAgentFilesFn = (root: string) => AgentFileRead[];
+export type ListingFileOfFn = (read: AgentFileRead) => ListingFileFact | undefined;
+
+/** What `art new` did to the listing: the files it changed, and what to warn about. */
+export type ListingRefresh = { updated: string[]; warnings: string[] };
+export type RefreshListingFn = (
+    root: string,
+    settings: Pick<CliSettings, 'bin' | 'commandsDir'>
+) => Promise<ListingRefresh>;
+
 export type PlanAgentsFn = (input: AgentsInput, block: string) => AgentsStep[];
 export type AppendedTextFn = (existing: string, addition: string) => string;
 export type PlanPointerFn = (input: PointerInput) => InitStep[];
@@ -2055,7 +2075,7 @@ export type RenderCommandFn = (spec: NewSpec) => string;
 export type CommandFileFn = (commandsDir: string, words: readonly string[]) => string;
 
 /** `art new <command words>... --description <text> ...`: writes the file, returns the exit code. */
-export type NewCommandFn = (words: string[], host: HostOptions, cwd: string) => number;
+export type NewCommandFn = (words: string[], host: HostOptions, cwd: string) => Promise<number>;
 
 // ---------------------------------------------------------------------------------------------
 // Windows: `.cmd` and `.bat` files

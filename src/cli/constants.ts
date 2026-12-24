@@ -84,7 +84,7 @@ export const DOCTOR_WORD = 'doctor';
 export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--quiet] [--json]`;
 export const DOCTOR_HELP = `Usage: ${DOCTOR_USAGE_LINE}
 
-Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).`;
+Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command listing of art agents is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).`;
 
 /** The only flags a word with no arguments takes, such as `doctor` and `agents`. */
 export const PLAIN_WORD_FLAGS = {
@@ -125,6 +125,7 @@ Writes the list of the commands of this project into AGENTS.md, between two mark
 
 export const AGENTS_SHADOW_WARNING =
     'This project has a command or topic called "agents", and the agents word of this binary hides it: it cannot be run through here. Rename it.';
+export const LISTING_REFRESH_FAILED_PREFIX = 'could not update the command listing in ';
 export const AGENTS_FILE_HINT = 'Check that it is a file you can read and write.';
 export const AGENTS_APPEARED_REASON = 'it appeared while art agents was running';
 export const LISTING_WRITTEN_PREFIX = 'Wrote the command listing in ';
@@ -188,7 +189,9 @@ Writes the file of a new command in the commands folder of the project: one word
   --arg <name>           a required argument (repeat for more)
   --flag <name>          a boolean flag (repeat for more)
   --destructive          writes "destructive: true"
-  --supports-dry-run     writes "dryRun: true" and a ctx.plan / ctx.dryRun block`;
+  --supports-dry-run     writes "dryRun: true" and a ctx.plan / ctx.dryRun block
+
+A command listing that art agents wrote is brought up to date.`;
 
 export const NEW_FLAGS = {
     json: '--json',
