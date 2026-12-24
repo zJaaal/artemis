@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ARTEMIS_PACKAGE } from '../constants.js';
+import { ARTEMIS_PACKAGE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
 import type { InstallFacts } from '../models.js';
 import { installedCheck, rangeCheck, rangeOf, versionWarningLine } from './install-checks.js';
 
@@ -33,23 +33,26 @@ describe('rangeOf', () => {
 
 describe('rangeCheck', () => {
     test('is ok when the project does not depend on Artemis', () => {
-        expect(rangeCheck(facts())).toMatchObject({ id: 'range', status: 'ok' });
+        expect(rangeCheck(facts())).toMatchObject({
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK
+        });
     });
 
     test('is ok when the running version satisfies the range', () => {
-        expect(rangeCheck(facts({ range: '^1.0.0' })).status).toBe('ok');
+        expect(rangeCheck(facts({ range: '^1.0.0' })).status).toBe(DOCTOR_STATUS.OK);
     });
 
     test('warns when it does not, with a fix', () => {
         expect(rangeCheck(facts({ range: '^2.0.0' }))).toMatchObject({
-            status: 'warn',
+            status: DOCTOR_STATUS.WARN,
             fix: expect.stringContaining('npx art')
         });
     });
 
     test('says "not checked" for a form it does not understand, and is ok', () => {
         expect(rangeCheck(facts({ range: 'workspace:*' }))).toMatchObject({
-            status: 'ok',
+            status: DOCTOR_STATUS.OK,
             message: 'not checked: workspace:*'
         });
     });
@@ -58,7 +61,7 @@ describe('rangeCheck', () => {
         const prerelease = { ...running, version: '1.4.0-beta.1' };
 
         expect(rangeCheck(facts({ running: prerelease, range: '^1.0.0' }))).toMatchObject({
-            status: 'ok',
+            status: DOCTOR_STATUS.OK,
             message: 'not checked: running a prerelease'
         });
     });
@@ -68,13 +71,15 @@ describe('an unknown running version (package.json unreadable)', () => {
     const unknown = { ...running, version: undefined };
 
     test('is not checked against a range', () => {
-        expect(rangeCheck(facts({ running: unknown, range: '^1.0.0' })).status).toBe('ok');
+        expect(rangeCheck(facts({ running: unknown, range: '^1.0.0' })).status).toBe(
+            DOCTOR_STATUS.OK
+        );
     });
 
     test('is not checked against the installed copy', () => {
         const local = { version: '1.1.0', root: '/p/node_modules/@zjaaal/artemis' };
 
-        expect(installedCheck(facts({ running: unknown, local })).status).toBe('ok');
+        expect(installedCheck(facts({ running: unknown, local })).status).toBe(DOCTOR_STATUS.OK);
     });
 });
 
@@ -86,14 +91,14 @@ describe('installedCheck', () => {
     test('is ok when the copy is the running version', () => {
         const local = { version: running.version, root: '/p/node_modules/@zjaaal/artemis' };
 
-        expect(installedCheck(facts({ local })).status).toBe('ok');
+        expect(installedCheck(facts({ local })).status).toBe(DOCTOR_STATUS.OK);
     });
 
     test('warns when the copy differs, naming both versions', () => {
         const local = { version: '1.1.0', root: '/p/node_modules/@zjaaal/artemis' };
 
         expect(installedCheck(facts({ local }))).toMatchObject({
-            status: 'warn',
+            status: DOCTOR_STATUS.WARN,
             message: expect.stringMatching(/1\.4\.0.*1\.1\.0/)
         });
     });
@@ -101,7 +106,7 @@ describe('installedCheck', () => {
     test('still warns for a prerelease copy: versions are compared as strings', () => {
         const local = { version: '1.4.0-beta.1', root: '/p/node_modules/@zjaaal/artemis' };
 
-        expect(installedCheck(facts({ local })).status).toBe('warn');
+        expect(installedCheck(facts({ local })).status).toBe(DOCTOR_STATUS.WARN);
     });
 });
 

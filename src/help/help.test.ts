@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { EXIT_CODE, GLOBAL_FLAGS_TEXT } from '../constants.js';
+import { EXIT_CODE, GLOBAL_FLAGS_TEXT, FLAG_TYPE } from '../constants.js';
 import type { Manifest } from '../models.js';
 import { BUILTINS, INIT_USAGE_LINE, STATE_USAGE_LINE } from '../cli/constants.js';
 import { discover } from '../discover/discover.js';
@@ -160,7 +160,7 @@ describe('help --json: the manifest', () => {
 
         expect(pick).toMatchObject({
             args: [{ name: 'color', default: 'red', choices: ['red', 'blue'] }],
-            flags: [{ name: 'tag', type: 'string', multiple: true }]
+            flags: [{ name: 'tag', type: FLAG_TYPE.STRING, multiple: true }]
         });
     });
 
@@ -403,7 +403,7 @@ describe('help: the binary’s own words', () => {
         expect(described).toMatchObject({
             usage: STATE_USAGE_LINE,
             args: [{ name: 'doc' }],
-            flags: [{ name: 'reset', type: 'boolean' }]
+            flags: [{ name: 'reset', type: FLAG_TYPE.BOOLEAN }]
         });
     });
 

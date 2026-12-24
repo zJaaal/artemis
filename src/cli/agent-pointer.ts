@@ -8,7 +8,9 @@ import {
     LF_EOL,
     NEW_AGENTS_TITLE,
     POINTER_MARKER,
-    POSIX_SEPARATOR
+    POSIX_SEPARATOR,
+    INIT_STEP,
+    FILE_MODE
 } from '../constants.js';
 import { relativeInside } from '../utils/points-outside.js';
 import type {
@@ -88,8 +90,8 @@ export const planPointer: PlanPointerFn = ({
             written.add(file.real);
 
             steps.push({
-                kind: 'file',
-                mode: 'append',
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.APPEND,
                 path: file.path,
                 text: appendedText(file.text, text)
             });
@@ -104,8 +106,8 @@ export const planPointer: PlanPointerFn = ({
 
     if (agents === undefined && (claude === undefined || claudeImports)) {
         steps.push({
-            kind: 'file',
-            mode: 'create',
+            kind: INIT_STEP.FILE,
+            mode: FILE_MODE.CREATE,
             path: path.join(dir, AGENTS_DOC_FILE),
             text: `${NEW_AGENTS_TITLE}${LF_EOL}${LF_EOL}${pointer}${LF_EOL}`
         });
@@ -117,8 +119,8 @@ export const planPointer: PlanPointerFn = ({
 
     if (line !== undefined && gitignore === undefined) {
         steps.push({
-            kind: 'file',
-            mode: 'create',
+            kind: INIT_STEP.FILE,
+            mode: FILE_MODE.CREATE,
             path: path.join(dir, GITIGNORE_FILE),
             text: `${line}${LF_EOL}`
         });

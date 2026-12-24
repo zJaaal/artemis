@@ -4,7 +4,8 @@ import {
     CANCELLED_MESSAGE,
     DESTRUCTIVE_CONFIRM_HINT,
     DRY_RUN_FIRST_HINT,
-    EXIT_CODE
+    EXIT_CODE,
+    DESTRUCTIVE_PLAN
 } from '../constants.js';
 import type { DestructiveCall } from '../models.js';
 import { art, envelope } from '../test/art.js';
@@ -47,23 +48,25 @@ const call: DestructiveCall = {
 
 describe('planDestructive', () => {
     test('a command that is not destructive just runs', () => {
-        expect(planDestructive({ ...call, destructive: false })).toBe('run');
+        expect(planDestructive({ ...call, destructive: false })).toBe(DESTRUCTIVE_PLAN.RUN);
     });
 
     test('--dry-run asks nothing, because nothing will be changed', () => {
-        expect(planDestructive({ ...call, dryRun: true, interactive: true })).toBe('run');
+        expect(planDestructive({ ...call, dryRun: true, interactive: true })).toBe(
+            DESTRUCTIVE_PLAN.RUN
+        );
     });
 
     test('--yes runs it', () => {
-        expect(planDestructive({ ...call, yes: true })).toBe('run');
+        expect(planDestructive({ ...call, yes: true })).toBe(DESTRUCTIVE_PLAN.RUN);
     });
 
     test('with someone to answer it asks', () => {
-        expect(planDestructive({ ...call, interactive: true })).toBe('ask');
+        expect(planDestructive({ ...call, interactive: true })).toBe(DESTRUCTIVE_PLAN.ASK);
     });
 
     test('with nobody to answer and no --yes it is refused', () => {
-        expect(planDestructive(call)).toBe('refuse');
+        expect(planDestructive(call)).toBe(DESTRUCTIVE_PLAN.REFUSE);
     });
 });
 

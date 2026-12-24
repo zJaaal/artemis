@@ -17,7 +17,8 @@ import {
     LOCK_SUFFIX,
     NAMED_LOCK_POLL_MS,
     TAKEOVER_STALE_MS,
-    TAKEOVER_SUFFIX
+    TAKEOVER_SUFFIX,
+    LOCK_STEP
 } from './constants.js';
 import type {
     AlreadyHeldErrorFn,
@@ -39,8 +40,8 @@ const heldSynchronously = new Set<string>();
 /** Lock files held by the asynchronous driver, per flow: async work interleaves, so these are not reentrant. */
 const heldAsynchronously = createHeldLocks();
 
-const ACQUIRED: LockStep = { kind: 'acquired' };
-const RETRY: LockStep = { kind: 'retry' };
+const ACQUIRED: LockStep = { kind: LOCK_STEP.ACQUIRED };
+const RETRY: LockStep = { kind: LOCK_STEP.RETRY };
 
 /** The process id a lock names (`<pid> <token>`), or undefined when it holds none yet. */
 const holderPid = (content: string): number | undefined => holderOf(content).pid;
@@ -82,7 +83,7 @@ function takeOver({ lock, ownership, edges }: LockAttempt, observed: string): Lo
         clearAbandonedGuard(guard, edges);
 
         // Someone else is taking over: wait for them, as for any other holder.
-        return { kind: 'wait', holder: holderOf(readTextIfExists(guard) ?? '') };
+        return { kind: LOCK_STEP.WAIT, holder: holderOf(readTextIfExists(guard) ?? '') };
     }
 
     try {
@@ -106,7 +107,7 @@ function contend(attempt: LockAttempt): LockStep {
     }
 
     if (isHeld(attempt.lock, observed, attempt.edges)) {
-        return { kind: 'wait', holder: holderOf(observed) };
+        return { kind: LOCK_STEP.WAIT, holder: holderOf(observed) };
     }
 
     return takeOver(attempt, observed);
@@ -170,8 +171,8 @@ export const withLockSync: WithLockSyncFn = (file, work, edges) => {
 
     makeDirectory(path.dirname(attempt.lock));
 
-    for (let step = tryLock(attempt); step.kind !== 'acquired'; step = tryLock(attempt)) {
-        if (step.kind === 'wait') {
+    for (let step = tryLock(attempt); step.kind !== LOCK_STEP.ACQUIRED; step = tryLock(attempt)) {
+        if (step.kind === LOCK_STEP.WAIT) {
             if (edges.now() > deadline) {
                 throw lockedError(file, attempt.lock, step.holder);
             }
@@ -210,8 +211,8 @@ export const withLockAsync: WithLockAsyncFn = async (file, work, edges, options 
     makeDirectory(path.dirname(attempt.lock));
 
     // An unrelated call in this process finds the lock file taken and queues behind it.
-    for (let step = tryLock(attempt); step.kind !== 'acquired'; step = tryLock(attempt)) {
-        if (step.kind === 'wait') {
+    for (let step = tryLock(attempt); step.kind !== LOCK_STEP.ACQUIRED; step = tryLock(attempt)) {
+        if (step.kind === LOCK_STEP.WAIT) {
             if (deadline !== undefined && edges.now() > deadline) {
                 throw lockedError(file, attempt.lock, step.holder);
             }

@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { COMMAND_EXTENSION, EXIT_CODE, NEXT_PREFIX } from '../constants.js';
+import { COMMAND_EXTENSION, EXIT_CODE, NEXT_PREFIX, CLI_ROUTE } from '../constants.js';
 import { createExclusive, isFolder, makeDirectory, pathExists } from '../edges/files.js';
 import { CommandError } from '../errors/errors.js';
 import type { EarlierCommand, NewCommandFn, NewSpec } from '../models.js';
@@ -97,8 +97,8 @@ export const newCommand: NewCommandFn = (words, host, cwd) => {
     }
 
     const spec = checkNew(read);
-    const project = projectOrThrow(cwd, 'shipped');
-    const { bin, commandsDir } = resolveSettings(project, 'shipped');
+    const project = projectOrThrow(cwd, CLI_ROUTE.SHIPPED);
+    const { bin, commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
     const file = commandFile(commandsDir, spec.words);
     const id = spec.words.join(' ');
     const next = `${bin} ${id} --help`;

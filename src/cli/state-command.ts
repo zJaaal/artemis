@@ -6,7 +6,9 @@ import {
     FOLDER_PROBLEM,
     JSON_EXTENSION,
     MANIFEST_FILE,
-    NOT_INTERACTIVE_MESSAGE
+    NOT_INTERACTIVE_MESSAGE,
+    CLI_ROUTE,
+    STATE_PLAN
 } from '../constants.js';
 import { createPrompter } from '../context/context.js';
 import { folderProblem, isFolder, listJsonFiles, readManifest } from '../edges/files.js';
@@ -147,15 +149,15 @@ async function resetDocument(run: StateRun, name: string, ask: boolean): Promise
 /** Carries out what was planned. A name that is not a document, or a reset nobody can confirm, is an error. */
 async function carryOut(run: StateRun, plan: StatePlan): Promise<number> {
     switch (plan.kind) {
-        case 'list':
+        case STATE_PLAN.LIST:
             return listDocuments(run);
-        case 'show':
+        case STATE_PLAN.SHOW:
             return showDocument(run, plan.name);
-        case 'reset':
+        case STATE_PLAN.RESET:
             return resetDocument(run, plan.name, plan.ask);
-        case 'cannot-ask':
+        case STATE_PLAN.CANNOT_ASK:
             throw new CommandError(NOT_INTERACTIVE_MESSAGE, { hint: STATE_RESET_HINT });
-        case 'unknown':
+        case STATE_PLAN.UNKNOWN:
             throw new CommandError(`No document ${plan.name} in ${run.dir}`, {
                 hint: run.existing.length
                     ? `Documents there: ${run.existing.join(', ')}.`
@@ -180,10 +182,10 @@ export const stateCommand: StateCommandFn = async (words, host, cwd, edges = { l
         return EXIT_CODE.OK;
     }
 
-    const project = findProject(cwd, readManifest, isFolder, 'shipped');
+    const project = findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
 
     if (!project) {
-        throw noProjectError(cwd, 'shipped');
+        throw noProjectError(cwd, CLI_ROUTE.SHIPPED);
     }
 
     const dir = resolveStateDir(project);
@@ -193,7 +195,10 @@ export const stateCommand: StateCommandFn = async (words, host, cwd, edges = { l
     const existing = documentNames(dir);
     const interactive = canPrompt && !parsed.yes && !parsed.json;
 
-    const isShadowed = shadowsWord(resolveSettings(project, 'shipped').commandsDir, STATE_WORD);
+    const isShadowed = shadowsWord(
+        resolveSettings(project, CLI_ROUTE.SHIPPED).commandsDir,
+        STATE_WORD
+    );
 
     if (isShadowed && !parsed.quiet) {
         io.stderr.write(`Warning: ${STATE_SHADOW_WARNING}\n`);

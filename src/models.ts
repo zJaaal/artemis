@@ -3,7 +3,28 @@ import type { ParseArgsConfig } from 'node:util';
 
 import type { AbstractPromptOptions } from '@topcli/prompts';
 
-import type { EXIT_CODE, FOLDER_PROBLEM, STYLE_CODES } from './constants.js';
+import type {
+    EXIT_CODE,
+    FOLDER_PROBLEM,
+    STYLE_CODES,
+    FLAG_TYPE,
+    EXEC_ECHO,
+    RANGE_OPERATOR,
+    CHILD_STREAM,
+    RESOLUTION_KIND,
+    QUESTION_KIND,
+    PROMPT_OUTCOME,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK,
+    RANGE_VERDICT,
+    DESTRUCTIVE_PLAN,
+    CHOICE_SUBJECT,
+    CLI_ROUTE,
+    HIDDEN_BY,
+    INIT_STEP,
+    FILE_MODE,
+    STATE_PLAN
+} from './constants.js';
 import type { LockOptions } from './kits/store/models.js';
 import type { CommandError, UsageError } from './errors/errors.js';
 
@@ -11,8 +32,10 @@ import type { CommandError, UsageError } from './errors/errors.js';
 // Definitions: what a command file declares
 // ---------------------------------------------------------------------------------------------
 
+export type FlagType = (typeof FLAG_TYPE)[keyof typeof FLAG_TYPE];
+
 export type FlagDefinition = {
-    type: 'boolean' | 'string';
+    type: FlagType;
     short?: string;
     multiple?: boolean;
     default?: boolean | string | readonly string[];
@@ -55,7 +78,7 @@ type ArgValue<TArg extends ArgDefinition> = TArg extends { readonly required: tr
 // A flag declared with the wide `FlagDefinition` itself (not as a constant) has no known value type.
 type FlagValue<TFlag extends FlagDefinition> = FlagDefinition extends TFlag
     ? unknown
-    : TFlag extends { readonly type: 'boolean' }
+    : TFlag extends { readonly type: typeof FLAG_TYPE.BOOLEAN }
       ? TFlag extends { readonly default: boolean }
           ? boolean
           : boolean | undefined
@@ -196,12 +219,18 @@ export type Prompter = {
     ) => Promise<TValue[]>;
 };
 
+export type QuestionKind = (typeof QUESTION_KIND)[keyof typeof QUESTION_KIND];
+
 /** One question as the edge receives it, before it is mapped onto the library. */
 export type Question =
-    | { kind: 'confirm'; message: string; options: ConfirmOptions }
-    | { kind: 'text'; message: string; options: TextOptions }
-    | { kind: 'select'; message: string; options: SelectOptions<string> }
-    | { kind: 'multiselect'; message: string; options: MultiselectOptions<string> };
+    | { kind: typeof QUESTION_KIND.CONFIRM; message: string; options: ConfirmOptions }
+    | { kind: typeof QUESTION_KIND.TEXT; message: string; options: TextOptions }
+    | { kind: typeof QUESTION_KIND.SELECT; message: string; options: SelectOptions<string> }
+    | {
+          kind: typeof QUESTION_KIND.MULTISELECT;
+          message: string;
+          options: MultiselectOptions<string>;
+      };
 
 /** The terminal a question is asked on: stdin to read keys from, stdout to draw on. */
 export type PromptStreams = {
@@ -217,7 +246,10 @@ export type AskFn = (
 ) => Promise<unknown>;
 
 /** What came of a question: the answer, or the user gave up (Ctrl+C). */
-export type PromptOutcome = { kind: 'answered'; answer: unknown } | { kind: 'cancelled' };
+export type PromptOutcomeKind = (typeof PROMPT_OUTCOME)[keyof typeof PROMPT_OUTCOME];
+export type PromptOutcome =
+    | { kind: typeof PROMPT_OUTCOME.ANSWERED; answer: unknown }
+    | { kind: typeof PROMPT_OUTCOME.CANCELLED };
 
 /** Asks a question on the terminal, and reports Ctrl+C as a cancellation. */
 export type AskQuestionFn = (question: Question, streams?: PromptStreams) => Promise<PromptOutcome>;
@@ -513,9 +545,11 @@ export type ParseOptions = NonNullable<ParseArgsConfig['options']>;
 export type ParseOptionDescriptor = ParseOptions[string];
 export type ParsedValues = Record<string, string | boolean | (string | boolean)[] | undefined>;
 
+export type ChoiceSubject = (typeof CHOICE_SUBJECT)[keyof typeof CHOICE_SUBJECT];
+
 /** A value to check against the `choices` of the arg or flag it was given for. */
 export type ChoiceCheck = {
-    kind: 'argument' | 'value for flag';
+    kind: ChoiceSubject;
     name: string;
     value: unknown;
     choices: readonly string[] | undefined;
@@ -619,15 +653,18 @@ export type MessageOfFn = (error: unknown) => string;
 /** A topic named on a command line, and what was typed after it. */
 export type TopicCall = { topic: TopicEntry; rest: string[] };
 
+export type ResolutionKind = (typeof RESOLUTION_KIND)[keyof typeof RESOLUTION_KIND];
+
 export type Resolution =
-    | { kind: 'command'; entry: CommandEntry; rest: string[] }
-    | { kind: 'topic'; topic: TopicEntry; rest: string[] }
-    | { kind: 'unknown'; name: string };
+    | { kind: typeof RESOLUTION_KIND.COMMAND; entry: CommandEntry; rest: string[] }
+    | { kind: typeof RESOLUTION_KIND.TOPIC; topic: TopicEntry; rest: string[] }
+    | { kind: typeof RESOLUTION_KIND.UNKNOWN; name: string };
 
 export type ResolveFn = (registry: Registry, argv: readonly string[]) => Resolution;
 
 /** What a typed call runs: `typo` is a word after a topic with a default that is close to `suggestion`. */
-export type CallResolution = Resolution | { kind: 'typo'; name: string; suggestion: string };
+export type CallResolution =
+    Resolution | { kind: typeof RESOLUTION_KIND.TYPO; name: string; suggestion: string };
 
 export type ResolveCallFn = (registry: Registry, line: LeadingFlags) => CallResolution;
 
@@ -768,7 +805,7 @@ export type ResolveDestructiveFn = (
     parsed: Pick<ParsedCommandLine, 'args' | 'flags'>
 ) => boolean;
 
-export type DestructivePlan = 'run' | 'ask' | 'refuse';
+export type DestructivePlan = (typeof DESTRUCTIVE_PLAN)[keyof typeof DESTRUCTIVE_PLAN];
 export type PlanDestructiveFn = (call: DestructiveCall) => DestructivePlan;
 export type ConfirmDestructiveFn = (call: DestructiveCall) => Promise<void>;
 
@@ -828,10 +865,14 @@ export type OpenLogFileFn = (file: string, cwd: string) => LogSink;
 export type Version = readonly [major: number, minor: number, patch: number];
 
 /** Whether a version is inside a range, or the range is a form the checker does not understand. */
-export type RangeVerdict = 'satisfied' | 'unsatisfied' | 'not-checked';
+export type RangeVerdict = (typeof RANGE_VERDICT)[keyof typeof RANGE_VERDICT];
 
 /** One bound a version has to meet: `>= 1.2.3`, `< 2.0.0`, `= 1.2.3`. */
-export type Bound = { op: '>=' | '>' | '<=' | '<' | '='; version: Version };
+export type RangeOperator = (typeof RANGE_OPERATOR)[keyof typeof RANGE_OPERATOR];
+export type Bound = {
+    op: Exclude<RangeOperator, typeof RANGE_OPERATOR.CARET | typeof RANGE_OPERATOR.TILDE>;
+    version: Version;
+};
 
 /** What a range body (`1`, `1.2`, `1.2.3`, `1.x`) says: the numbers given, in order. A `*` first part gives none. */
 export type RangeBody = { numbers: number[] };
@@ -846,21 +887,9 @@ export type CheckRangeFn = (version: string, range: string) => RangeVerdict;
 // `art doctor` and the every-run version warning
 // ---------------------------------------------------------------------------------------------
 
-export type DoctorCheckId =
-    | 'version'
-    | 'range'
-    | 'installed'
-    | 'project'
-    | 'module'
-    | 'commands'
-    | 'words'
-    | 'state'
-    | 'history'
-    | 'history-failing'
-    | 'history-previewed'
-    | 'history-stale';
+export type DoctorCheckId = (typeof DOCTOR_CHECK)[keyof typeof DOCTOR_CHECK];
 
-export type DoctorStatus = 'ok' | 'warn' | 'fail';
+export type DoctorStatus = (typeof DOCTOR_STATUS)[keyof typeof DOCTOR_STATUS];
 
 export type DoctorCheck = {
     id: DoctorCheckId;
@@ -887,10 +916,12 @@ export type InstallFacts = {
 
 export type InstallCheckFn = (facts: InstallFacts) => DoctorCheck;
 
+export type HiddenBy = (typeof HIDDEN_BY)[keyof typeof HIDDEN_BY];
+
 /** A built-in word that something of the project hides: a command file, a topic folder or an alias (of the command or topic `target`). */
 export type HiddenWord = {
     word: string;
-    by: 'file' | 'folder' | 'alias' | 'topic-alias';
+    by: HiddenBy;
     target?: string;
 };
 
@@ -1058,7 +1089,7 @@ export type DetachedPlannedLineFn = (
 export type SpawnDetachedFn = (request: SpawnDetachedRequest) => Promise<DetachedOutcome>;
 
 /** Which stream a piece of child output came from. */
-export type ChildStream = 'stdout' | 'stderr';
+export type ChildStream = (typeof CHILD_STREAM)[keyof typeof CHILD_STREAM];
 
 /** What the spawn edge needs to start one child. Never a shell: `args` is an array. */
 export type SpawnRequest = {
@@ -1107,11 +1138,13 @@ export type ChildHandle = {
 
 export type SpawnChildFn = (request: SpawnRequest) => ChildHandle;
 
+export type ExecEcho = (typeof EXEC_ECHO)[keyof typeof EXEC_ECHO];
+
 /** How `ctx.exec` runs a child, decided from the flags of the run and the options of the call. */
 export type ExecMode = {
     pipe: boolean;
     /** Where piped output is shown: nowhere, or split like the child's own streams. */
-    echo: 'none' | 'split';
+    echo: ExecEcho;
     /** Whether the last lines are kept for `tail`. */
     keep: boolean;
 };
@@ -1433,7 +1466,7 @@ export type ArtemisConfig = {
 export type Project = { root: string; manifest: Record<string, unknown> };
 
 /** How a run got started: the shipped binary (`art`, `artemis`) or a project's own bin file. */
-export type CliRoute = 'shipped' | 'own';
+export type CliRoute = (typeof CLI_ROUTE)[keyof typeof CLI_ROUTE];
 
 /** The settings a run uses, after defaults. `commandsDir` is absolute. */
 export type CliSettings = { bin: string; commandsDir: string };
@@ -1554,12 +1587,15 @@ export type AppendedTextFn = (existing: string, addition: string) => string;
 export type PlanPointerFn = (input: PointerInput) => InitStep[];
 export type GitignoreLineFn = (dir: string, stateDir: string) => string | undefined;
 
+export type InitStepKind = (typeof INIT_STEP)[keyof typeof INIT_STEP];
+export type FileMode = (typeof FILE_MODE)[keyof typeof FILE_MODE];
+
 /** One thing `init` does. It never overwrites a file that exists. */
 export type InitStep =
-    | { kind: 'folder'; path: string }
+    | { kind: typeof INIT_STEP.FOLDER; path: string }
     /** `create` fails if the file appears in the meantime; `update` is the one deliberate rewrite, of package.json. */
     /** `append` adds `text` to the end of a file that exists, and changes nothing else in it. */
-    | { kind: 'file'; mode: 'create' | 'update' | 'append'; path: string; text: string };
+    | { kind: typeof INIT_STEP.FILE; mode: FileMode; path: string; text: string };
 
 export type InitPlan = {
     steps: InitStep[];
@@ -1627,12 +1663,14 @@ export type StateInput = {
 };
 
 /** What to do. `ask` says a reset needs the person to confirm first. */
+export type StatePlanKind = (typeof STATE_PLAN)[keyof typeof STATE_PLAN];
+
 export type StatePlan =
-    | { kind: 'list' }
-    | { kind: 'show'; name: string }
-    | { kind: 'unknown'; name: string }
-    | { kind: 'reset'; name: string; ask: boolean }
-    | { kind: 'cannot-ask'; name: string };
+    | { kind: typeof STATE_PLAN.LIST }
+    | { kind: typeof STATE_PLAN.SHOW; name: string }
+    | { kind: typeof STATE_PLAN.UNKNOWN; name: string }
+    | { kind: typeof STATE_PLAN.RESET; name: string; ask: boolean }
+    | { kind: typeof STATE_PLAN.CANNOT_ASK; name: string };
 
 export type PlanStateFn = (input: StateInput) => StatePlan;
 
@@ -1705,7 +1743,10 @@ export type StateRun = {
 
 export type ShadowsWordFn = (commandsDir: string, word: string) => boolean;
 /** What in the commands folder hides a word of the binary: a command file, a topic folder, or nothing. */
-export type ShadowKindFn = (commandsDir: string, word: string) => 'file' | 'folder' | undefined;
+export type ShadowKindFn = (
+    commandsDir: string,
+    word: string
+) => typeof HIDDEN_BY.FILE | typeof HIDDEN_BY.FOLDER | undefined;
 export type IsFlagTokenFn = (token: string) => boolean;
 export type FlagWithoutCommandFn = (
     flag: string,

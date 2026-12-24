@@ -3,7 +3,10 @@ import {
     UNKNOWN_VERSION_TEXT,
     VERSION_NOT_CHECKED,
     DEPENDENCY_FIELDS,
-    DOCTOR_COMMAND_HINT
+    DOCTOR_COMMAND_HINT,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK,
+    RANGE_VERDICT
 } from '../constants.js';
 import type { DoctorCheck, InstallCheckFn, InstallFacts, RangeOfFn } from '../models.js';
 import { isRecord } from '../utils/is-record.js';
@@ -26,37 +29,49 @@ export const rangeOf: RangeOfFn = (manifest) => {
 export const rangeCheck: InstallCheckFn = ({ running, range }): DoctorCheck => {
     if (range === undefined) {
         return {
-            id: 'range',
-            status: 'ok',
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK,
             message: `This project does not depend on ${ARTEMIS_PACKAGE}.`
         };
     }
 
     if (running.version === undefined) {
         return {
-            id: 'range',
-            status: 'ok',
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK,
             message: VERSION_NOT_CHECKED
         };
     }
 
     if (parseVersion(running.version) === undefined) {
-        return { id: 'range', status: 'ok', message: 'not checked: running a prerelease' };
+        return {
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK,
+            message: 'not checked: running a prerelease'
+        };
     }
 
     const verdict = checkRange(running.version, range);
 
-    if (verdict === 'not-checked') {
-        return { id: 'range', status: 'ok', message: `not checked: ${range}` };
+    if (verdict === RANGE_VERDICT.NOT_CHECKED) {
+        return {
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK,
+            message: `not checked: ${range}`
+        };
     }
 
-    if (verdict === 'satisfied') {
-        return { id: 'range', status: 'ok', message: `${running.version} satisfies ${range}.` };
+    if (verdict === RANGE_VERDICT.SATISFIED) {
+        return {
+            id: DOCTOR_CHECK.RANGE,
+            status: DOCTOR_STATUS.OK,
+            message: `${running.version} satisfies ${range}.`
+        };
     }
 
     return {
-        id: 'range',
-        status: 'warn',
+        id: DOCTOR_CHECK.RANGE,
+        status: DOCTOR_STATUS.WARN,
         message: `art ${running.version} is running; this project wants ${range}.`,
         fix: `Run npx art, or update the global art to a version that satisfies ${range}.`
     };
@@ -66,31 +81,31 @@ export const rangeCheck: InstallCheckFn = ({ running, range }): DoctorCheck => {
 export const installedCheck: InstallCheckFn = ({ running, local }): DoctorCheck => {
     if (local === undefined) {
         return {
-            id: 'installed',
-            status: 'ok',
+            id: DOCTOR_CHECK.INSTALLED,
+            status: DOCTOR_STATUS.OK,
             message: `not installed in this project; running ${running.version ?? UNKNOWN_VERSION_TEXT} from ${running.root}`
         };
     }
 
     if (running.version === undefined) {
         return {
-            id: 'installed',
-            status: 'ok',
+            id: DOCTOR_CHECK.INSTALLED,
+            status: DOCTOR_STATUS.OK,
             message: VERSION_NOT_CHECKED
         };
     }
 
     if (local.version === running.version) {
         return {
-            id: 'installed',
-            status: 'ok',
+            id: DOCTOR_CHECK.INSTALLED,
+            status: DOCTOR_STATUS.OK,
             message: `${running.version} is the copy this project installs.`
         };
     }
 
     return {
-        id: 'installed',
-        status: 'warn',
+        id: DOCTOR_CHECK.INSTALLED,
+        status: DOCTOR_STATUS.WARN,
         message: `art ${running.version} is running; this project installs ${local.version}.`,
         fix: 'Run npx art, or update the global art.'
     };
@@ -104,8 +119,11 @@ export const versionWarningLine = (facts: InstallFacts): string | undefined => {
     const range = rangeCheck(facts);
     const installed = installedCheck(facts);
     const { running, local } = facts;
-    const wants = range.status === 'warn' ? ` this project wants ${facts.range}` : '';
-    const installs = installed.status === 'warn' ? ` this project installs ${local?.version}` : '';
+    const wants = range.status === DOCTOR_STATUS.WARN ? ` this project wants ${facts.range}` : '';
+
+    const installs =
+        installed.status === DOCTOR_STATUS.WARN ? ` this project installs ${local?.version}` : '';
+
     const joined = [wants, installs].filter(Boolean).join(' and');
 
     if (!joined) {

@@ -18,28 +18,36 @@ export const COMMAND_ERROR_TAG = Symbol.for('artemis.command-error');
 export const USAGE_ERROR_TAG = Symbol.for('artemis.usage-error');
 export const EXEC_ERROR_TAG = Symbol.for('artemis.exec-error');
 
-export const FLAG_TYPES = ['boolean', 'string'] as const;
+/** The type of the value a flag takes. */
+export const FLAG_TYPE = { BOOLEAN: 'boolean', STRING: 'string' } as const;
+export const FLAG_TYPES = Object.values(FLAG_TYPE);
 
 /** A short flag is a single character (`-s`); the parser rejects anything else. */
 export const SHORT_FLAG_LENGTH = 1;
 
 /** The flags every command gets. Their names and shorts are reserved. */
 export const GLOBAL_FLAGS = {
-    help: { type: 'boolean', short: 'h', description: 'Show help for the command' },
-    json: { type: 'boolean', description: 'Print the result (or the error) as JSON on stdout' },
+    help: { type: FLAG_TYPE.BOOLEAN, short: 'h', description: 'Show help for the command' },
+    json: {
+        type: FLAG_TYPE.BOOLEAN,
+        description: 'Print the result (or the error) as JSON on stdout'
+    },
     yes: {
-        type: 'boolean',
+        type: FLAG_TYPE.BOOLEAN,
         short: 'y',
         description: 'Never prompt; use flags, saved values or defaults'
     },
-    'dry-run': { type: 'boolean', description: 'Say what the command would do, and do none of it' },
+    'dry-run': {
+        type: FLAG_TYPE.BOOLEAN,
+        description: 'Say what the command would do, and do none of it'
+    },
     quiet: {
-        type: 'boolean',
+        type: FLAG_TYPE.BOOLEAN,
         description:
             'Hide warnings, Next: lines, the version warning and child output; the result and errors still print'
     },
     log: {
-        type: 'string',
+        type: FLAG_TYPE.STRING,
         description: 'Write everything the command and its child processes print to this file'
     }
 } as const satisfies Record<string, FlagDefinition>;
@@ -49,7 +57,7 @@ const GLOBAL_FLAG_VALUE = ' <file>';
 
 /** The global flags as one line, long names in their declared order: what a brief listing and a usage hint state once. */
 export const GLOBAL_FLAGS_TEXT: string = Object.entries(GLOBAL_FLAGS)
-    .map(([name, flag]) => `--${name}${flag.type === 'string' ? GLOBAL_FLAG_VALUE : ''}`)
+    .map(([name, flag]) => `--${name}${flag.type === FLAG_TYPE.STRING ? GLOBAL_FLAG_VALUE : ''}`)
     .join(' ');
 
 export const RESERVED_FLAGS: readonly string[] = Object.keys(GLOBAL_FLAGS);
@@ -155,8 +163,10 @@ export const EXEC_ERROR_LINE_BUFFER_CHARS = 64 * 1024;
 export const EXEC_PATTERN_STATEFUL_FLAGS = ['g', 'y'] as const;
 export const EXEC_PATTERN_STATEFUL =
     'ctx.exec: errorPattern cannot have the g or y flag, they make test() remember where it was';
+/** Where piped child output is shown: nowhere, or split like the child's own streams. */
+export const EXEC_ECHO = { NONE: 'none', SPLIT: 'split' } as const;
 /** What a child shown to a terminal becomes when its output has to be read: piped, and still shown stream by stream. */
-export const EXEC_PIPED_SHOWN: ExecMode = { pipe: true, echo: 'split', keep: true };
+export const EXEC_PIPED_SHOWN: ExecMode = { pipe: true, echo: EXEC_ECHO.SPLIT, keep: true };
 export const ERROR_LINES_HEADING = 'Error lines';
 export const EXEC_START_HINT = 'Check that it is an executable this user may run.';
 export const EXEC_KILL_GRACE_MS = 5000;
@@ -176,7 +186,17 @@ export const LOG_FILE_HINT = 'Check the folder exists and can be written.';
 /** Version ranges: the forms the checker understands. Anything else is "not checked", never a warning. */
 export const RANGE_OR = '||';
 export const RANGE_WILDCARDS: readonly string[] = ['*', 'x', 'X'];
-export const RANGE_OPERATORS = ['>=', '<=', '>', '<', '^', '~', '='] as const;
+/** The operators of a range comparator, the longer before its prefix, so `>=` is not read as `>`. */
+export const RANGE_OPERATOR = {
+    AT_LEAST: '>=',
+    AT_MOST: '<=',
+    ABOVE: '>',
+    BELOW: '<',
+    CARET: '^',
+    TILDE: '~',
+    EQUAL: '='
+} as const;
+export const RANGE_OPERATORS = Object.values(RANGE_OPERATOR);
 export const VERSION_PREFIXES = ['v', 'V'] as const;
 export const VERSION_PART = /^\d+$/;
 export const VERSION_SEPARATOR = '.';
@@ -344,8 +364,11 @@ export const EXEC_OUTPUT_ENCODING = 'utf8';
 export const LINE_END = '\n';
 export const CARRIAGE_RETURN = /\r$/;
 
+/** The mode of a child that writes straight to the terminal: nothing is read or kept. */
+export const EXEC_INHERITED: ExecMode = { pipe: false, echo: EXEC_ECHO.NONE, keep: false };
+
 /** The mode of a piped child whose output nobody is shown but `tail` keeps. */
-export const EXEC_PIPED_HIDDEN: ExecMode = { pipe: true, echo: 'none', keep: true };
+export const EXEC_PIPED_HIDDEN: ExecMode = { pipe: true, echo: EXEC_ECHO.NONE, keep: true };
 
 /** How many words of the command line a leading flag takes: itself, or itself and its value (`--log file`). */
 export const FLAG_ALONE_WORDS = 1;
@@ -455,3 +478,87 @@ export const TASKKILL_PID_FLAG = '/pid';
 export const DOUBLE_QUOTE = '"';
 /** A command with no path separator in it: a name to look up, not a path. */
 export const BARE_COMMAND_PATTERN = /^[^\\/]+$/;
+
+// ---------------------------------------------------------------------------------------------
+// Value sets
+// ---------------------------------------------------------------------------------------------
+
+/** Which stream a piece of child output came from. */
+export const CHILD_STREAM = { STDOUT: 'stdout', STDERR: 'stderr' } as const;
+
+/** What a command line names. */
+export const RESOLUTION_KIND = {
+    COMMAND: 'command',
+    TOPIC: 'topic',
+    UNKNOWN: 'unknown',
+    TYPO: 'typo'
+} as const;
+
+/** The questions of `ctx.prompt`. */
+export const QUESTION_KIND = {
+    CONFIRM: 'confirm',
+    TEXT: 'text',
+    SELECT: 'select',
+    MULTISELECT: 'multiselect'
+} as const;
+
+/** What came of a question. */
+export const PROMPT_OUTCOME = { ANSWERED: 'answered', CANCELLED: 'cancelled' } as const;
+
+/** The verdict of a doctor check, as `art doctor --json` reports it. */
+export const DOCTOR_STATUS = { OK: 'ok', WARN: 'warn', FAIL: 'fail' } as const;
+
+/** The ids of the doctor checks, as `art doctor --json` reports them. */
+export const DOCTOR_CHECK = {
+    VERSION: 'version',
+    RANGE: 'range',
+    INSTALLED: 'installed',
+    PROJECT: 'project',
+    MODULE: 'module',
+    COMMANDS: 'commands',
+    WORDS: 'words',
+    STATE: 'state',
+    HISTORY: 'history',
+    HISTORY_FAILING: 'history-failing',
+    HISTORY_PREVIEWED: 'history-previewed',
+    HISTORY_STALE: 'history-stale'
+} as const;
+
+/** Whether a version is inside a range. */
+export const RANGE_VERDICT = {
+    SATISFIED: 'satisfied',
+    UNSATISFIED: 'unsatisfied',
+    NOT_CHECKED: 'not-checked'
+} as const;
+
+/** What happens to a destructive call. */
+export const DESTRUCTIVE_PLAN = { RUN: 'run', ASK: 'ask', REFUSE: 'refuse' } as const;
+
+/** What a value checked against `choices` was given for, as the error says it. */
+export const CHOICE_SUBJECT = { ARGUMENT: 'argument', FLAG_VALUE: 'value for flag' } as const;
+
+/** How a run got started: the shipped binary or a project's own bin file. */
+export const CLI_ROUTE = { SHIPPED: 'shipped', OWN: 'own' } as const;
+
+/** What of a project hides a word of the binary. */
+export const HIDDEN_BY = {
+    FILE: 'file',
+    FOLDER: 'folder',
+    ALIAS: 'alias',
+    TOPIC_ALIAS: 'topic-alias'
+} as const;
+
+/** What one step of `init` makes. */
+export const INIT_STEP = { FOLDER: 'folder', FILE: 'file' } as const;
+
+/** How `init` writes a file. */
+export const FILE_MODE = { CREATE: 'create', UPDATE: 'update', APPEND: 'append' } as const;
+
+/** What `art state` does. */
+export const STATE_PLAN = {
+    LIST: 'list',
+    SHOW: 'show',
+    UNKNOWN: 'unknown',
+    RESET: 'reset',
+    CANNOT_ASK: 'cannot-ask'
+} as const;

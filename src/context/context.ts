@@ -6,7 +6,9 @@ import {
     ENV_ASSIGNMENT,
     ID_SEPARATOR,
     NOT_INTERACTIVE_HINT,
-    NOT_INTERACTIVE_MESSAGE
+    NOT_INTERACTIVE_MESSAGE,
+    QUESTION_KIND,
+    PROMPT_OUTCOME
 } from '../constants.js';
 import { askQuestion } from '../edges/prompts.js';
 import { CommandError } from '../errors/errors.js';
@@ -47,7 +49,7 @@ async function ask(
 
     const outcome = await askQuestion(question);
 
-    if (outcome.kind === 'cancelled') {
+    if (outcome.kind === PROMPT_OUTCOME.CANCELLED) {
         throw new CommandError(CANCELLED_MESSAGE);
     }
 
@@ -57,45 +59,49 @@ async function ask(
 /** `ctx.prompt`: four typed questions that return the answer itself. */
 export const createPrompter = (mode: PrompterMode): Prompter => ({
     confirm: async (message, options = {}) => {
-        const answer = await ask(mode, { kind: 'confirm', message, options }, options);
+        const answer = await ask(mode, { kind: QUESTION_KIND.CONFIRM, message, options }, options);
 
         if (!isBoolean(answer)) {
-            throw unexpectedAnswer('confirm', answer);
+            throw unexpectedAnswer(QUESTION_KIND.CONFIRM, answer);
         }
 
         return answer;
     },
     text: async (message, options = {}) => {
-        const answer = await ask(mode, { kind: 'text', message, options }, options);
+        const answer = await ask(mode, { kind: QUESTION_KIND.TEXT, message, options }, options);
 
         if (!isText(answer)) {
-            throw unexpectedAnswer('text', answer);
+            throw unexpectedAnswer(QUESTION_KIND.TEXT, answer);
         }
 
         return answer;
     },
     select: async (message, options) => {
-        const answer = await ask(mode, { kind: 'select', message, options }, options);
+        const answer = await ask(mode, { kind: QUESTION_KIND.SELECT, message, options }, options);
         const value = choiceFor(options.choices, answer);
 
         if (value === undefined) {
-            throw unexpectedAnswer('select', answer);
+            throw unexpectedAnswer(QUESTION_KIND.SELECT, answer);
         }
 
         return value;
     },
     multiselect: async (message, options) => {
-        const answer = await ask(mode, { kind: 'multiselect', message, options }, options);
+        const answer = await ask(
+            mode,
+            { kind: QUESTION_KIND.MULTISELECT, message, options },
+            options
+        );
 
         if (!isTextList(answer)) {
-            throw unexpectedAnswer('multiselect', answer);
+            throw unexpectedAnswer(QUESTION_KIND.MULTISELECT, answer);
         }
 
         return answer.map((one) => {
             const value = choiceFor(options.choices, one);
 
             if (value === undefined) {
-                throw unexpectedAnswer('multiselect', one);
+                throw unexpectedAnswer(QUESTION_KIND.MULTISELECT, one);
             }
 
             return value;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { KIT_BASE_PORTS, KIT_COLORS, KIT_SLOT_STEP } from '../../test/constants.js';
-import { DEFAULT_MAX_SLOTS, FIRST_WORKTREE_SLOT, MAIN_SLOT } from './constants.js';
+import { DEFAULT_MAX_SLOTS, FIRST_WORKTREE_SLOT, MAIN_SLOT, SLOT_RESULT } from './constants.js';
 import { describeInstance, nextFreeSlot, uniqueName } from './instances.js';
 
 const config = { ports: KIT_BASE_PORTS, slotStep: KIT_SLOT_STEP, colors: KIT_COLORS };
@@ -70,7 +70,7 @@ describe('nextFreeSlot', () => {
 
     test('is the first worktree slot when nothing is registered', () => {
         expect(nextFreeSlot({}, search, nothingInUse)).toEqual({
-            kind: 'slot',
+            kind: SLOT_RESULT.SLOT,
             slot: FIRST_WORKTREE_SLOT
         });
     });
@@ -82,7 +82,7 @@ describe('nextFreeSlot', () => {
         };
 
         expect(nextFreeSlot(records, search, nothingInUse)).toEqual({
-            kind: 'slot',
+            kind: SLOT_RESULT.SLOT,
             slot: FIRST_WORKTREE_SLOT + 1
         });
     });
@@ -91,7 +91,7 @@ describe('nextFreeSlot', () => {
         const records = { a: { slot: FIRST_WORKTREE_SLOT, root: null } };
 
         expect(nextFreeSlot(records, search, nothingInUse)).toEqual({
-            kind: 'slot',
+            kind: SLOT_RESULT.SLOT,
             slot: FIRST_WORKTREE_SLOT + 1
         });
     });
@@ -105,7 +105,7 @@ describe('nextFreeSlot', () => {
         expect(
             nextFreeSlot(records, { ...search, maxSlots: FIRST_WORKTREE_SLOT + 2 }, nothingInUse)
         ).toEqual({
-            kind: 'full'
+            kind: SLOT_RESULT.FULL
         });
     });
 
@@ -117,7 +117,7 @@ describe('nextFreeSlot', () => {
         const records = { far: { slot: DEFAULT_MAX_SLOTS + 5, root: null } };
 
         expect(nextFreeSlot(records, search, nothingInUse)).toEqual({
-            kind: 'slot',
+            kind: SLOT_RESULT.SLOT,
             slot: FIRST_WORKTREE_SLOT
         });
     });
@@ -126,7 +126,7 @@ describe('nextFreeSlot', () => {
         const { probe } = probeSaying([portsAt(FIRST_WORKTREE_SLOT)[0] ?? 0]);
 
         expect(nextFreeSlot({}, search, probe)).toEqual({
-            kind: 'slot',
+            kind: SLOT_RESULT.SLOT,
             slot: FIRST_WORKTREE_SLOT + 1
         });
     });
@@ -165,7 +165,7 @@ describe('nextFreeSlot', () => {
         const choice = nextFreeSlot({}, search, probeSaying(everything).probe);
 
         expect(choice).toMatchObject({
-            kind: 'blocked',
+            kind: SLOT_RESULT.BLOCKED,
             blocked: expect.arrayContaining([
                 {
                     slot: FIRST_WORKTREE_SLOT,
@@ -183,7 +183,7 @@ describe('nextFreeSlot', () => {
 
         const choice = nextFreeSlot({}, search, probeSaying(everything).probe);
 
-        expect(choice.kind === 'blocked' && choice.blocked).toHaveLength(
+        expect(choice.kind === SLOT_RESULT.BLOCKED && choice.blocked).toHaveLength(
             DEFAULT_MAX_SLOTS - FIRST_WORKTREE_SLOT
         );
     });

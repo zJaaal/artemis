@@ -1,6 +1,7 @@
 // Types of the store kit: no type lives in a logic file.
 
 import type { CommandError } from '../../errors/errors.js';
+import type { LOCK_STEP } from './constants.js';
 
 export type NowFn = () => number;
 export type IsProcessAliveFn = (pid: number) => boolean;
@@ -34,9 +35,13 @@ export type LockAttempt = {
     edges: Pick<LockEdges, 'now' | 'isProcessAlive'>;
 };
 
+export type LockStepKind = (typeof LOCK_STEP)[keyof typeof LOCK_STEP];
+
 /** One attempt to take a lock, as data, so a synchronous and an asynchronous driver share it. */
 export type LockStep =
-    { kind: 'acquired' } | { kind: 'wait'; holder: LockHolder } | { kind: 'retry' };
+    | { kind: typeof LOCK_STEP.ACQUIRED }
+    | { kind: typeof LOCK_STEP.WAIT; holder: LockHolder }
+    | { kind: typeof LOCK_STEP.RETRY };
 
 /** Creates the lock exclusively, or judges its holder: wait for it, or take over and retry. */
 export type TryLockFn = (attempt: LockAttempt) => LockStep;

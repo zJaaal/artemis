@@ -10,7 +10,8 @@ import {
     LOG_FLAG_PREFIX,
     SUGGEST_LENGTH_DIVISOR,
     SUGGEST_MIN_DISTANCE,
-    TERMINATOR
+    TERMINATOR,
+    RESOLUTION_KIND
 } from '../constants.js';
 import { isFlagToken } from '../utils/flag-token.js';
 import { beforeTerminator } from '../utils/terminator.js';
@@ -129,8 +130,8 @@ function resolveTopic(
     tokens: string[]
 ): Resolution {
     return isTopicOnly(words, length)
-        ? { kind: 'topic', topic, rest: tokens.slice(length) }
-        : { kind: 'unknown', name: words.slice(0, length + 1).join(ID_SEPARATOR) };
+        ? { kind: RESOLUTION_KIND.TOPIC, topic, rest: tokens.slice(length) }
+        : { kind: RESOLUTION_KIND.UNKNOWN, name: words.slice(0, length + 1).join(ID_SEPARATOR) };
 }
 
 function matchLongest(
@@ -144,7 +145,7 @@ function matchLongest(
         const topic = registry.topics.get(id);
 
         if (command) {
-            return { kind: 'command', entry: command, rest: tokens.slice(length) };
+            return { kind: RESOLUTION_KIND.COMMAND, entry: command, rest: tokens.slice(length) };
         }
 
         if (topic) {
@@ -187,20 +188,25 @@ export const resolve: ResolveFn = (registry, argv) => {
     const [first, ...others] = argv;
 
     if (first === undefined) {
-        return { kind: 'unknown', name: '' };
+        return { kind: RESOLUTION_KIND.UNKNOWN, name: '' };
     }
 
     const aliased = registry.aliases.has(first) ? findCommand(registry, first) : undefined;
 
     if (aliased) {
-        return { kind: 'command', entry: aliased, rest: others };
+        return { kind: RESOLUTION_KIND.COMMAND, entry: aliased, rest: others };
     }
 
     const tokens = tokensOf(registry, argv);
 
     const words = leadingWords(tokens);
 
-    return matchLongest(registry, tokens, words) ?? { kind: 'unknown', name: words[0] ?? first };
+    return (
+        matchLongest(registry, tokens, words) ?? {
+            kind: RESOLUTION_KIND.UNKNOWN,
+            name: words[0] ?? first
+        }
+    );
 };
 
 export const isGlobalFlagToken: IsGlobalFlagTokenFn = (token) =>
@@ -276,7 +282,7 @@ function typoOf(
 
     return suggestion === undefined
         ? undefined
-        : { kind: 'typo', name: `${topicId}${ID_SEPARATOR}${word}`, suggestion };
+        : { kind: RESOLUTION_KIND.TYPO, name: `${topicId}${ID_SEPARATOR}${word}`, suggestion };
 }
 
 /**
@@ -287,7 +293,10 @@ function typoOf(
  */
 export const resolveCall: ResolveCallFn = (registry, { leading, rest }) => {
     const target = resolve(registry, rest);
-    const call = target.kind === 'command' ? undefined : findTopicCall(registry, rest);
+
+    const call =
+        target.kind === RESOLUTION_KIND.COMMAND ? undefined : findTopicCall(registry, rest);
+
     const entry = registry.commands.get(call?.topic.default ?? '');
 
     if (call === undefined || entry === undefined) {
@@ -301,5 +310,11 @@ export const resolveCall: ResolveCallFn = (registry, { leading, rest }) => {
         return target;
     }
 
-    return typoOf(registry, call.topic.id, after) ?? { kind: 'command', entry, rest: call.rest };
+    return (
+        typoOf(registry, call.topic.id, after) ?? {
+            kind: RESOLUTION_KIND.COMMAND,
+            entry,
+            rest: call.rest
+        }
+    );
 };

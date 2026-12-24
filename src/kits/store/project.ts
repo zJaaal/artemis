@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { URL_LIKE } from '../../constants.js';
+import { URL_LIKE, CLI_ROUTE } from '../../constants.js';
 import { isFolder, readManifest } from '../../edges/files.js';
 import { CommandError } from '../../errors/errors.js';
 import { findProject, noProjectError, resolveStateDir } from '../../cli/settings.js';
@@ -41,10 +41,10 @@ const folderOfProject: FolderOfProjectFn = (location) => {
  */
 export const resolveProjectDir: ResolveProjectDirFn = (location) => {
     const start = folderOfProject(location);
-    const project = findProject(start, readManifest, isFolder, 'shipped');
+    const project = findProject(start, readManifest, isFolder, CLI_ROUTE.SHIPPED);
 
     if (!project) {
-        throw noProjectError(start, 'shipped');
+        throw noProjectError(start, CLI_ROUTE.SHIPPED);
     }
 
     return resolveStateDir(project);

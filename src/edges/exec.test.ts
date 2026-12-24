@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { EXEC_DRAIN_MS, FOLDER_PROBLEM, WINDOWS_PLATFORM } from '../constants.js';
+import { EXEC_DRAIN_MS, FOLDER_PROBLEM, WINDOWS_PLATFORM, CHILD_STREAM } from '../constants.js';
 
 import type { ChildStream, SpawnRequest } from '../models.js';
 import {
@@ -291,9 +291,9 @@ setTimeout(() => process.stdout.write('three\\n'), ${GAP_MS * 2});`;
         const { pieces } = await runNode(script);
 
         expect(pieces).toEqual([
-            ['stdout', 'one\n'],
-            ['stderr', 'two\n'],
-            ['stdout', 'three\n']
+            [CHILD_STREAM.STDOUT, 'one\n'],
+            [CHILD_STREAM.STDERR, 'two\n'],
+            [CHILD_STREAM.STDOUT, 'three\n']
         ]);
     });
 
@@ -309,7 +309,7 @@ describe('spawnChild: never a shell', () => {
         const argument = '$(touch x) a b';
         const { pieces } = await runNode('process.stdout.write(process.argv[1])', {}, [argument]);
 
-        expect(pieces).toEqual([['stdout', argument]]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, argument]]);
     });
 
     test('and nothing in it is run: the file the substitution names never appears', async () => {
@@ -324,7 +324,7 @@ describe('spawnChild: never a shell', () => {
         const cwd = folders.make('artemis-exec-');
         const { pieces } = await runNode('process.stdout.write(process.cwd())', { cwd });
 
-        expect(pieces).toEqual([['stdout', cwd]]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, cwd]]);
     });
 
     test('the child sees the environment it was given', async () => {
@@ -332,7 +332,7 @@ describe('spawnChild: never a shell', () => {
             env: { ...process.env, ARTEMIS_PROBE: 'seen' }
         });
 
-        expect(pieces).toEqual([['stdout', 'seen']]);
+        expect(pieces).toEqual([[CHILD_STREAM.STDOUT, 'seen']]);
     });
 });
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { EXIT_CODE } from '../constants.js';
+import { EXIT_CODE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
 import type { Envelope } from '../test/models.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
@@ -334,7 +334,9 @@ describe('art new: the word itself', () => {
             checks: { id: string; status: string }[];
         };
 
-        expect(checks.find((check) => check.id === 'words')?.status).toBe('warn');
+        expect(checks.find((check) => check.id === DOCTOR_CHECK.WORDS)?.status).toBe(
+            DOCTOR_STATUS.WARN
+        );
     });
 
     test('is not recorded in the audit trail', async () => {

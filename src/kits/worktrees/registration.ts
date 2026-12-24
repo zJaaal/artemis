@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathExists, realPathOrResolve } from '../../edges/files.js';
 import { workingDirectory } from '../../edges/system.js';
 import { CommandError, UsageError } from '../../errors/errors.js';
-import { FALLBACK_WORKTREE_NAME, FIRST_WORKTREE_SLOT } from './constants.js';
+import { FALLBACK_WORKTREE_NAME, FIRST_WORKTREE_SLOT, SLOT_RESULT } from './constants.js';
 import type {
     BlockedSlot,
     EnsureDetachedOptions,
@@ -113,11 +113,11 @@ function blockedHint({ slot, inUse }: BlockedSlot): string {
 function chooseSlot(config: KitConfig, records: WorktreeRecords): number {
     const choice = nextFreeSlot(records, config, config.newProbe());
 
-    if (choice.kind === 'slot') {
+    if (choice.kind === SLOT_RESULT.SLOT) {
         return choice.slot;
     }
 
-    if (choice.kind === 'blocked') {
+    if (choice.kind === SLOT_RESULT.BLOCKED) {
         const [lowest] = choice.blocked;
 
         throw new CommandError(

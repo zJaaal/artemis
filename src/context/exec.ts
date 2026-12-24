@@ -10,7 +10,8 @@ import {
     EXEC_PATTERN_STATEFUL_FLAGS,
     ID_SEPARATOR,
     LINE_END,
-    MS_PER_SECOND
+    MS_PER_SECOND,
+    EXEC_INHERITED
 } from '../constants.js';
 import type {
     AssertExecOptionsFn,
@@ -38,7 +39,7 @@ export const pickExecMode: PickExecModeFn = ({ capture, quiet, json, log, errorP
 
     // A child shown to the terminal is not read at all: `errorPattern` needs its lines, so it is piped
     // and shown stream by stream instead
-    return log || errorPattern ? EXEC_PIPED_SHOWN : { pipe: false, echo: 'none', keep: false };
+    return log || errorPattern ? EXEC_PIPED_SHOWN : EXEC_INHERITED;
 };
 
 /**

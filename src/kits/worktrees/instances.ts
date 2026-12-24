@@ -1,4 +1,4 @@
-import { FIRST_SUFFIX, FIRST_WORKTREE_SLOT, MAIN_SLOT } from './constants.js';
+import { FIRST_SUFFIX, FIRST_WORKTREE_SLOT, MAIN_SLOT, SLOT_RESULT } from './constants.js';
 import type {
     BlockedSlot,
     DescribeInstanceFn,
@@ -64,13 +64,13 @@ export const nextFreeSlot: NextFreeSlotFn = (records, search, probe) => {
         const inUse = portsBlocking(search, slot, probe(Object.values(portsOfSlot(search, slot))));
 
         if (!inUse.length) {
-            return { kind: 'slot', slot };
+            return { kind: SLOT_RESULT.SLOT, slot };
         }
 
         blocked.push({ slot, inUse });
     }
 
-    return blocked.length ? { kind: 'blocked', blocked } : { kind: 'full' };
+    return blocked.length ? { kind: SLOT_RESULT.BLOCKED, blocked } : { kind: SLOT_RESULT.FULL };
 };
 
 /** `wanted`, or `base-2`, `base-3`... when it is taken. */

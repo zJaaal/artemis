@@ -1,6 +1,13 @@
 import path from 'node:path';
 
-import { AUDIT_FILE_NAME, EXIT_CODE, JSON_EXTENSION, NEWLINE } from '../constants.js';
+import {
+    AUDIT_FILE_NAME,
+    EXIT_CODE,
+    JSON_EXTENSION,
+    NEWLINE,
+    CLI_ROUTE,
+    HIDDEN_BY
+} from '../constants.js';
 import { parseAuditText } from '../audit/audit.js';
 import { now } from '../edges/clock.js';
 import { discover } from '../discover/discover.js';
@@ -66,7 +73,7 @@ function readWords(words: readonly string[]): DoctorWordsRead {
 /** The commands folder as discovery sees it. A bad "artemis" key is reported as the problem, not thrown. */
 async function readCommands(project: Project): Promise<DoctorFacts['commands']> {
     try {
-        const { commandsDir } = resolveSettings(project, 'shipped');
+        const { commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
 
         if (!isFolder(commandsDir)) {
             return { dir: commandsDir, exists: false, warnings: [] };
@@ -107,12 +114,12 @@ function hiding(
     const target = aliasOf(commands.aliases);
 
     if (target !== undefined) {
-        return { word, by: 'alias', target };
+        return { word, by: HIDDEN_BY.ALIAS, target };
     }
 
     const topic = aliasOf(commands.topicAliases);
 
-    return topic === undefined ? undefined : { word, by: 'topic-alias', target: topic };
+    return topic === undefined ? undefined : { word, by: HIDDEN_BY.TOPIC_ALIAS, target: topic };
 }
 
 /** The built-in words a command, topic or alias of the project hides. */
@@ -164,7 +171,7 @@ function readDoctorHistory(project: Project): DoctorHistory {
 /** Reads everything the checks need. A package.json that cannot be parsed is an error naming the file, as everywhere else. */
 async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFacts> {
     const running = readRunningPackage();
-    const project = findProject(cwd, readManifest, isFolder, 'shipped');
+    const project = findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
     const local = findLocalCopy(project?.root ?? cwd);
 
     if (project === undefined) {

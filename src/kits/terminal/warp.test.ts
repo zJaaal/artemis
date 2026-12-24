@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { CommandError } from '../../errors/errors.js';
 import { createTempFolders } from '../../test/temp.js';
 import { thrownBy } from '../../test/thrown.js';
+import { SPLIT_DIRECTION } from './constants.js';
 import type { TerminalTab } from './models.js';
 import { openTabs } from './open-tabs.js';
 import { warp } from './warp.js';
@@ -29,10 +30,10 @@ const nestedTab: TerminalTab = {
     id: 'nested',
     name: 'nested',
     layout: {
-        split: 'vertical',
+        split: SPLIT_DIRECTION.VERTICAL,
         children: [
             {
-                split: 'horizontal',
+                split: SPLIT_DIRECTION.HORIZONTAL,
                 children: [
                     { dir: '/w/core-web', run: ['serve'] },
                     { dir: '/w', run: ['up'] }

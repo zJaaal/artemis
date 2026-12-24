@@ -41,3 +41,6 @@ export const ABANDONED_WORK_ADVICE =
 
 /** Where the memory store pretends its documents are: nothing is ever written there. */
 export const MEMORY_DIR = '/artemis-memory-store';
+
+/** What one attempt at a lock came to. */
+export const LOCK_STEP = { ACQUIRED: 'acquired', WAIT: 'wait', RETRY: 'retry' } as const;

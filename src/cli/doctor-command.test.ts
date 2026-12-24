@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { EXIT_CODE, HEALTH_PREVIEW_RUNS } from '../constants.js';
+import { EXIT_CODE, HEALTH_PREVIEW_RUNS, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
 import type { DoctorCheck } from '../models.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
@@ -82,7 +82,10 @@ describe('art doctor: with only warnings', () => {
         const root = newProject({});
         const result = await art(['doctor', '--json'], root);
 
-        expect([result.code, statusOf(result.out, 'module')]).toEqual([EXIT_CODE.OK, 'warn']);
+        expect([result.code, statusOf(result.out, DOCTOR_CHECK.MODULE)]).toEqual([
+            EXIT_CODE.OK,
+            DOCTOR_STATUS.WARN
+        ]);
     });
 
     test('a state document that cannot be read warns, naming the reset', async () => {
@@ -93,7 +96,7 @@ describe('art doctor: with only warnings', () => {
 
         const { out } = await art(['doctor', '--json'], root);
 
-        expect(checksOf(out).find((check) => check.id === 'state')?.fix).toBe(
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.STATE)?.fix).toBe(
             'art state steps --reset'
         );
     });
@@ -106,7 +109,9 @@ describe('art doctor: with only warnings', () => {
             "import { defineCommand } from '@zjaaal/artemis';\nexport default defineCommand({ description: 'mine', run: () => 1 });\n"
         );
 
-        expect(statusOf((await art(['doctor', '--json'], root)).out, 'words')).toBe('warn');
+        expect(statusOf((await art(['doctor', '--json'], root)).out, DOCTOR_CHECK.WORDS)).toBe(
+            DOCTOR_STATUS.WARN
+        );
     });
 });
 
@@ -121,7 +126,7 @@ describe('art doctor: a command that hides a built-in word through an alias or a
 
         const { out } = await art(['doctor', '--json'], root);
 
-        expect(checksOf(out).find((check) => check.id === 'words')?.message).toContain(
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.WORDS)?.message).toContain(
             '"doctor" (an alias of "check")'
         );
     });
@@ -139,7 +144,7 @@ describe('art doctor: a command that hides a built-in word through an alias or a
 
         const { out } = await art(['doctor', '--json'], root);
 
-        expect(checksOf(out).find((check) => check.id === 'words')?.message).toContain(
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.WORDS)?.message).toContain(
             '"doctor" (an alias of topic "checks")'
         );
     });
@@ -152,7 +157,7 @@ describe('art doctor: a command that hides a built-in word through an alias or a
 
         const { out } = await art(['doctor', '--json'], root);
 
-        expect(checksOf(out).find((check) => check.id === 'words')?.fix).toContain(
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.WORDS)?.fix).toContain(
             'Rename the folder'
         );
     });
@@ -188,7 +193,9 @@ describe('art doctor: with a failure', () => {
 
         fs.writeFileSync(path.join(root, 'commands', 'broken.js'), 'export default (');
 
-        expect(statusOf((await art(['doctor', '--json'], root)).out, 'commands')).toBe('fail');
+        expect(statusOf((await art(['doctor', '--json'], root)).out, DOCTOR_CHECK.COMMANDS)).toBe(
+            DOCTOR_STATUS.FAIL
+        );
     });
 
     test('in text mode the checks print, then the error and the hint on stderr', async () => {
@@ -206,16 +213,19 @@ describe('art doctor: with no project', () => {
     test('the project check fails and the run exits 1', async () => {
         const result = await art(['doctor', '--json'], folders.make('artemis-doctor-'));
 
-        expect([result.code, statusOf(result.out, 'project')]).toEqual([EXIT_CODE.FAILED, 'fail']);
+        expect([result.code, statusOf(result.out, DOCTOR_CHECK.PROJECT)]).toEqual([
+            EXIT_CODE.FAILED,
+            DOCTOR_STATUS.FAIL
+        ]);
     });
 
     test('only version, installed and project are reported', async () => {
         const result = await art(['doctor', '--json'], folders.make('artemis-doctor-'));
 
         expect(checksOf(result.out).map((check) => check.id)).toEqual([
-            'version',
-            'installed',
-            'project'
+            DOCTOR_CHECK.VERSION,
+            DOCTOR_CHECK.INSTALLED,
+            DOCTOR_CHECK.PROJECT
         ]);
     });
 });
@@ -239,7 +249,9 @@ describe('art doctor: the every-run warning', () => {
             devDependencies: { '@zjaaal/artemis': '^99.0.0' }
         });
 
-        expect(statusOf((await art(['doctor', '--json'], root)).out, 'range')).toBe('warn');
+        expect(statusOf((await art(['doctor', '--json'], root)).out, DOCTOR_CHECK.RANGE)).toBe(
+            DOCTOR_STATUS.WARN
+        );
     });
 });
 
@@ -330,8 +342,8 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
     test('no audit file is an ok "no history yet"', async () => {
         const out = await runDoctor(newProject());
 
-        expect(checksOf(out).find((check) => check.id === 'history')).toMatchObject({
-            status: 'ok',
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.HISTORY)).toMatchObject({
+            status: DOCTOR_STATUS.OK,
             message: 'no history yet'
         });
     });
@@ -343,9 +355,9 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
 
         const result = await art(['doctor', '--json'], root);
 
-        expect([result.code, statusOf(result.out, 'history-failing')]).toEqual([
+        expect([result.code, statusOf(result.out, DOCTOR_CHECK.HISTORY_FAILING)]).toEqual([
             EXIT_CODE.OK,
-            'warn'
+            DOCTOR_STATUS.WARN
         ]);
     });
 
@@ -355,7 +367,7 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
 
         writeTrail(root, [gone, gone, gone]);
 
-        expect(statusOf(await runDoctor(root), 'history-failing')).toBeUndefined();
+        expect(statusOf(await runDoctor(root), DOCTOR_CHECK.HISTORY_FAILING)).toBeUndefined();
     });
 
     test('a run older than 60 days is stale, by the injected clock', async () => {
@@ -363,7 +375,9 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
 
         writeTrail(root, [{ ...failedRun, exitCode: 0, time: '2026-01-01T00:00:00.000Z' }]);
 
-        expect(statusOf(await runDoctor(root), 'history-stale')).toBe('warn');
+        expect(statusOf(await runDoctor(root), DOCTOR_CHECK.HISTORY_STALE)).toBe(
+            DOCTOR_STATUS.WARN
+        );
     });
 
     test('a line that is not JSON does not break doctor', async () => {
@@ -373,7 +387,7 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, 'garbage\n');
 
-        expect(statusOf(await runDoctor(root), 'history')).toBe('ok');
+        expect(statusOf(await runDoctor(root), DOCTOR_CHECK.HISTORY)).toBe(DOCTOR_STATUS.OK);
     });
 
     test('a command called history is reported as hidden by the words check', async () => {
@@ -381,7 +395,9 @@ describe('art doctor: the health of the commands, from the audit trail', () => {
 
         fs.writeFileSync(path.join(root, 'commands', 'history.js'), 'export default 1;\n');
 
-        expect(statusOf((await art(['doctor', '--json'], root)).out, 'words')).toBe('warn');
+        expect(statusOf((await art(['doctor', '--json'], root)).out, DOCTOR_CHECK.WORDS)).toBe(
+            DOCTOR_STATUS.WARN
+        );
     });
 });
 
@@ -412,9 +428,9 @@ describe('art doctor: a command that is destructive by call', () => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, `${JSON.stringify(dryRun)}\n`.repeat(HEALTH_PREVIEW_RUNS));
 
-        expect(statusOf((await art(['doctor', '--json'], root)).out, 'history-previewed')).toBe(
-            'warn'
-        );
+        expect(
+            statusOf((await art(['doctor', '--json'], root)).out, DOCTOR_CHECK.HISTORY_PREVIEWED)
+        ).toBe(DOCTOR_STATUS.WARN);
     });
 });
 
@@ -458,7 +474,7 @@ describe('art doctor: a fix with one line per command', () => {
     test('--json holds the lines separated by a newline', async () => {
         const { out } = await art(['doctor', '--json'], projectWithTwoFailing());
 
-        expect(checksOf(out).find((check) => check.id === 'history-failing')?.fix).toBe(
+        expect(checksOf(out).find((check) => check.id === DOCTOR_CHECK.HISTORY_FAILING)?.fix).toBe(
             'hello: Run art history hello to see the errors.\nother: Run art history other to see the errors.'
         );
     });

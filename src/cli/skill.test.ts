@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    FLAG_TYPE,
     SKILL_AUTHORING_MAX_BYTES,
     SKILL_MAX_DESTRUCTIVE,
     SKILL_MAX_EXAMPLES
@@ -161,7 +162,7 @@ describe('buildSkill: what it never says', () => {
                 flags: [
                     {
                         name: 'shout',
-                        type: 'boolean',
+                        type: FLAG_TYPE.BOOLEAN,
                         short: 's',
                         description: 'Loud'
                     }

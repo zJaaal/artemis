@@ -3,7 +3,9 @@ import {
     HEALTH_PREVIEW_RUNS,
     HEALTH_STALE_DAYS,
     MS_PER_DAY,
-    NEWLINE
+    NEWLINE,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK
 } from '../constants.js';
 import { LIST_SEPARATOR } from './constants.js';
 import type { AuditLine, DoctorCheck, HealthChecksFn } from '../models.js';
@@ -55,7 +57,7 @@ const warning = (
     fixFor: (id: string) => string
 ): DoctorCheck => ({
     id,
-    status: 'warn',
+    status: DOCTOR_STATUS.WARN,
     message: `${message}: ${ids.join(LIST_SEPARATOR)}`,
     // One fix per line, each naming its command, even when the sentence is the same for all
     fix: ids.map((id) => `${id}: ${fixFor(id)}`).join(NEWLINE)
@@ -70,8 +72,8 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
     if (history.problem !== undefined) {
         return [
             {
-                id: 'history',
-                status: 'warn',
+                id: DOCTOR_CHECK.HISTORY,
+                status: DOCTOR_STATUS.WARN,
                 message: history.problem,
                 fix: 'Check the permissions of the state folder, or fix "artemis".stateDir in package.json.'
             }
@@ -89,7 +91,7 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
     );
 
     if (!history.present || !entries.length) {
-        return [{ id: 'history', status: 'ok', message: 'no history yet' }];
+        return [{ id: DOCTOR_CHECK.HISTORY, status: DOCTOR_STATUS.OK, message: 'no history yet' }];
     }
 
     const groups = [...groupByCommand(entries).entries()];
@@ -105,7 +107,7 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
         ...(failing.length
             ? [
                   warning(
-                      'history-failing',
+                      DOCTOR_CHECK.HISTORY_FAILING,
                       `Failed in each of their last ${HEALTH_FAILING_RUNS} runs`,
                       failing,
                       (id) => `Run art history ${id} to see the errors.`
@@ -115,7 +117,7 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
         ...(previewed.length
             ? [
                   warning(
-                      'history-previewed',
+                      DOCTOR_CHECK.HISTORY_PREVIEWED,
                       'Only ever previewed, never run for real',
                       previewed,
                       () =>
@@ -126,7 +128,7 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
         ...(stale.length
             ? [
                   warning(
-                      'history-stale',
+                      DOCTOR_CHECK.HISTORY_STALE,
                       `Not run for over ${HEALTH_STALE_DAYS} days`,
                       stale,
                       () => 'Delete the file if the command is no longer used.'
@@ -139,8 +141,8 @@ export const healthChecks: HealthChecksFn = ({ history, loaded, now }) => {
         ? checks
         : [
               {
-                  id: 'history',
-                  status: 'ok',
+                  id: DOCTOR_CHECK.HISTORY,
+                  status: DOCTOR_STATUS.OK,
                   message: `no problems in the last ${entries.length} runs`
               }
           ];

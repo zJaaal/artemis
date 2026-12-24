@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { INIT_POINTER_MAX_BYTES, POINTER_MARKER } from '../constants.js';
+import { INIT_POINTER_MAX_BYTES, POINTER_MARKER, INIT_STEP, FILE_MODE } from '../constants.js';
 import type { PointerInput, TextFile } from '../models.js';
 import { appendedText, gitignoreLine, planPointer, pointerText } from './agent-pointer.js';
 import { at } from '../test/paths.js';
@@ -101,8 +101,8 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
     test('neither file: AGENTS.md is created with a title and the pointer', () => {
         expect(planPointer(base())).toEqual([
             {
-                kind: 'file',
-                mode: 'create',
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.CREATE,
                 path: at('/work/AGENTS.md'),
                 text: `# AGENTS.md\n\n${pointer}\n`
             }
@@ -111,7 +111,12 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
 
     test('AGENTS.md only: the pointer is appended', () => {
         expect(planPointer(base({ agents: file('AGENTS.md', '# Mine\n') }))).toEqual([
-            { kind: 'file', mode: 'append', path: at('/work/AGENTS.md'), text: `\n${pointer}\n` }
+            {
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.APPEND,
+                path: at('/work/AGENTS.md'),
+                text: `\n${pointer}\n`
+            }
         ]);
     });
 
@@ -127,7 +132,12 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
 
     test('CLAUDE.md without the import: the pointer is appended to it, and AGENTS.md is not created', () => {
         expect(planPointer(base({ claude: file('CLAUDE.md', '# Claude\n') }))).toEqual([
-            { kind: 'file', mode: 'append', path: at('/work/CLAUDE.md'), text: `\n${pointer}\n` }
+            {
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.APPEND,
+                path: at('/work/CLAUDE.md'),
+                text: `\n${pointer}\n`
+            }
         ]);
     });
 
@@ -153,8 +163,8 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
 
         expect(steps).toEqual([
             {
-                kind: 'file',
-                mode: 'create',
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.CREATE,
                 path: at('/work/AGENTS.md'),
                 text: `# AGENTS.md\n\n${pointer}\n`
             }
@@ -196,7 +206,7 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
     test('it never rewrites a line: a file only gets text appended', () => {
         const steps = planPointer(base({ agents: file('AGENTS.md', 'one\ntwo') }));
 
-        expect(steps[0]).toMatchObject({ mode: 'append', text: `\n\n${pointer}\n` });
+        expect(steps[0]).toMatchObject({ mode: FILE_MODE.APPEND, text: `\n\n${pointer}\n` });
     });
 
     test('a CRLF file gets CRLF', () => {
@@ -215,7 +225,12 @@ describe('planPointer: .gitignore', () => {
         );
 
         expect(steps).toEqual([
-            { kind: 'file', mode: 'create', path: at('/work/.gitignore'), text: `${line}\n` }
+            {
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.CREATE,
+                path: at('/work/.gitignore'),
+                text: `${line}\n`
+            }
         ]);
     });
 
@@ -229,7 +244,12 @@ describe('planPointer: .gitignore', () => {
         );
 
         expect(steps).toEqual([
-            { kind: 'file', mode: 'append', path: at('/work/.gitignore'), text: `\n${line}\n` }
+            {
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.APPEND,
+                path: at('/work/.gitignore'),
+                text: `\n${line}\n`
+            }
         ]);
     });
 

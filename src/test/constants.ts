@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
+import { WINDOWS_PLATFORM } from '../constants.js';
+
 export const COMMANDS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/commands', import.meta.url));
 
 export const PROMPTS_FIXTURE_DIR = fileURLToPath(new URL('./fixtures/prompts', import.meta.url));
@@ -72,7 +74,7 @@ export const OWNER_MODE = 0o700;
 export const NO_EXECUTE_MODE = 0o600;
 
 /** Whether the tests run on Windows. */
-export const IS_WINDOWS = process.platform === 'win32';
+export const IS_WINDOWS = process.platform === WINDOWS_PLATFORM;
 
 /**
  * Why a test cannot run on Windows. Each reason is a name, so the `test.skipIf(...)` that uses it says

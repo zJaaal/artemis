@@ -53,3 +53,6 @@ export const FALLBACK_WORKTREE_NAME = 'worktree';
 
 /** The probe prints the ports in use, one per line. */
 export const PROBE_OUTPUT_SEPARATOR = '\n';
+
+/** What looking for a free slot found. */
+export const SLOT_RESULT = { SLOT: 'slot', FULL: 'full', BLOCKED: 'blocked' } as const;

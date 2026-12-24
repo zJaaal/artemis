@@ -2,7 +2,7 @@ import readline from 'node:readline';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { EXIT_CODE, SHOW_CURSOR } from '../constants.js';
+import { EXIT_CODE, SHOW_CURSOR, QUESTION_KIND, PROMPT_OUTCOME } from '../constants.js';
 import { PROMPTS_FIXTURE_DIR } from '../test/constants.js';
 import type { PromptsFake } from '../test/models.js';
 import { createFakeTty } from '../test/tty.js';
@@ -225,7 +225,7 @@ describe('each question, mapped onto the package', () => {
         const { stdin, stdout } = createFakeTty();
 
         await askWithLibrary(
-            { kind: 'confirm', message: 'Sure?', options: {} },
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
             { stdin, stdout },
             new AbortController().signal
         );
@@ -244,7 +244,7 @@ describe('each question, mapped onto the package', () => {
         const { stdin, stdout } = createFakeTty();
 
         await askWithLibrary(
-            { kind: 'confirm', message: 'Sure?', options: { initial: true } },
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: { initial: true } },
             { stdin, stdout },
             new AbortController().signal
         );
@@ -259,7 +259,7 @@ describe('each question, mapped onto the package', () => {
         const { stdin, stdout } = createFakeTty();
 
         await askWithLibrary(
-            { kind: 'text', message: 'Name?', options: { initial: 'world' } },
+            { kind: QUESTION_KIND.TEXT, message: 'Name?', options: { initial: 'world' } },
             { stdin, stdout },
             new AbortController().signal
         );
@@ -278,7 +278,7 @@ describe('each question, mapped onto the package', () => {
         const { stdin, stdout } = createFakeTty();
 
         await askWithLibrary(
-            { kind: 'text', message: 'Name?', options: {} },
+            { kind: QUESTION_KIND.TEXT, message: 'Name?', options: {} },
             { stdin, stdout },
             new AbortController().signal
         );
@@ -294,7 +294,7 @@ describe('each question, mapped onto the package', () => {
 
         await askWithLibrary(
             {
-                kind: 'select',
+                kind: QUESTION_KIND.SELECT,
                 message: 'Runner?',
                 options: {
                     choices: [
@@ -326,7 +326,7 @@ describe('each question, mapped onto the package', () => {
 
         await askWithLibrary(
             {
-                kind: 'select',
+                kind: QUESTION_KIND.SELECT,
                 message: 'Runner?',
                 options: { choices: [{ label: 'Deno', value: 'deno' }] }
             },
@@ -345,7 +345,7 @@ describe('each question, mapped onto the package', () => {
 
         await askWithLibrary(
             {
-                kind: 'multiselect',
+                kind: QUESTION_KIND.MULTISELECT,
                 message: 'Steps?',
                 options: {
                     choices: [
@@ -372,7 +372,7 @@ describe('each question, mapped onto the package', () => {
         const { signal } = new AbortController();
 
         await askWithLibrary(
-            { kind: 'confirm', message: 'Sure?', options: {} },
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
             { stdin, stdout },
             signal
         );
@@ -388,7 +388,7 @@ describe('each question, mapped onto the package', () => {
 
         const answer = await askWithLibrary(
             {
-                kind: 'multiselect',
+                kind: QUESTION_KIND.MULTISELECT,
                 message: 'Steps?',
                 options: { choices: [{ label: 'Build', value: 'build' }] }
             },
@@ -407,9 +407,12 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
 
         expect(
-            await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, createFakeTty())
+            await askQuestion(
+                { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+                createFakeTty()
+            )
         ).toEqual({
-            kind: 'answered',
+            kind: PROMPT_OUTCOME.ANSWERED,
             answer: true
         });
     });
@@ -420,9 +423,12 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
 
         expect(
-            await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, createFakeTty())
+            await askQuestion(
+                { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+                createFakeTty()
+            )
         ).toEqual({
-            kind: 'cancelled'
+            kind: PROMPT_OUTCOME.CANCELLED
         });
     });
 
@@ -431,12 +437,16 @@ describe('askQuestion: cancelling and cleaning up', () => {
 
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
-        const outcome = askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+
+        const outcome = askQuestion(
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+            tty
+        );
 
         await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
         tty.type(CTRL_C);
 
-        expect(await outcome).toEqual({ kind: 'cancelled' });
+        expect(await outcome).toEqual({ kind: PROMPT_OUTCOME.CANCELLED });
     });
 
     test('a cancelled question leaves the cursor visible, whatever the library did', async () => {
@@ -444,7 +454,11 @@ describe('askQuestion: cancelling and cleaning up', () => {
 
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
-        const outcome = askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+
+        const outcome = askQuestion(
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+            tty
+        );
 
         await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
         tty.type(CTRL_C);
@@ -459,7 +473,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+        await askQuestion({ kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} }, tty);
 
         expect(tty.written()).toBe('');
     });
@@ -469,7 +483,12 @@ describe('askQuestion: cancelling and cleaning up', () => {
 
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
-        const outcome = askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+
+        const outcome = askQuestion(
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+            tty
+        );
+
         const settled = vi.fn();
 
         outcome.then(settled, settled);
@@ -489,7 +508,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+        await askQuestion({ kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} }, tty);
 
         expect(tty.keypressListeners()).toBe(0);
     });
@@ -499,7 +518,11 @@ describe('askQuestion: cancelling and cleaning up', () => {
 
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
-        const outcome = askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+
+        const outcome = askQuestion(
+            { kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} },
+            tty
+        );
 
         await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
         tty.type(CTRL_C);
@@ -514,7 +537,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+        await askQuestion({ kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} }, tty);
 
         expect(tty.rawModes).toEqual([false]);
     });
@@ -525,7 +548,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty);
+        await askQuestion({ kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} }, tty);
 
         expect(tty.isPaused()).toBe(true);
     });
@@ -536,9 +559,10 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'select', message: 'Pick', options: { choices: [] } }, tty).catch(
-            () => undefined
-        );
+        await askQuestion(
+            { kind: QUESTION_KIND.SELECT, message: 'Pick', options: { choices: [] } },
+            tty
+        ).catch(() => undefined);
 
         expect(tty.isPaused()).toBe(true);
     });
@@ -549,9 +573,10 @@ describe('askQuestion: cancelling and cleaning up', () => {
         const { askQuestion } = await freshEdge();
         const tty = createFakeTty();
 
-        await askQuestion({ kind: 'select', message: 'Pick', options: { choices: [] } }, tty).catch(
-            () => undefined
-        );
+        await askQuestion(
+            { kind: QUESTION_KIND.SELECT, message: 'Pick', options: { choices: [] } },
+            tty
+        ).catch(() => undefined);
 
         expect(tty.keypressListeners()).toBe(0);
     });
@@ -567,7 +592,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
         });
 
         await expect(
-            askQuestion({ kind: 'confirm', message: 'Sure?', options: {} }, tty)
+            askQuestion({ kind: QUESTION_KIND.CONFIRM, message: 'Sure?', options: {} }, tty)
         ).rejects.toThrow('terminal gone');
     });
 });
