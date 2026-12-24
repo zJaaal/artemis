@@ -65,6 +65,8 @@ jobs:
     permissions:
       contents: write # to push the v<version> tag
       id-token: write # for the provenance statement
+    env:
+      NPM_CLI: npm@12.2.1
     steps:
       - uses: actions/checkout@v4
 
@@ -92,9 +94,35 @@ jobs:
 
       # `npm stage` needs npm 12 (Node 24 ships npm 11, and npm 12 runs on Node 22.22.2+, 24.15+ or 26+), so it
       # runs through a pinned npx on this Node 24. It also creates the package when it does not exist yet.
-      - run: npx -y npm@12.2.1 stage publish --provenance --access public
+      - name: Stage the package
+        shell: bash # runs with pipefail, so a failed publish still fails the step through tee
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          log="$RUNNER_TEMP/stage-publish.log"
+          npx -y "$NPM_CLI" stage publish --provenance --access public 2>&1 | tee "$log"
+
+      # A step of its own that may fail: the package is already staged, so the tag must still be pushed
+      - name: Show the approve command
+        shell: bash
+        continue-on-error: true
+        run: |
+          log="$RUNNER_TEMP/stage-publish.log"
+
+          # The run summary shows the approve command, so the id needs no digging in the log
+          id="$(sed -nE 's/^\+ [^ ]+@[^ ]+ \(staged with id ([0-9a-fA-F-]+)\).*/\1/p' "$log")"
+
+          if [ -n "$id" ]; then
+            {
+              echo "Approve the staged package:"
+              echo
+              echo '```sh'
+              echo "npx -y $NPM_CLI stage approve $id"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Staged, but no stage id was found in the output: look for it in this step's log." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # Only after a successful stage, so a failed one is retried by re-running this workflow
       - name: Tag the staged commit
