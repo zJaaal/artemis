@@ -1,6 +1,6 @@
 # SPEC 08 — The command listing in AGENTS.md
 
-> **Status:** Draft
+> **Status:** Approved
 > **Depends on:** SPEC 07 (released as `1.5.0`), `1.5.1`
 > **Date:** 2026-12-24
 > **Source:** the benchmark of 2026-12-24. With the commands and their usage lines in AGENTS.md, the agents of the ten-task suite spent about 25% fewer tokens and turns than with today's Artemis, on Haiku 5.5 and Sonnet 5.5, and every run passed. The owner then said: "add that and measure".
@@ -121,7 +121,7 @@ A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agen
 - **No project** (no `package.json` upwards that is one, or no commands folder): exit `1` with the hint `projectOrThrow` or `assertCommandsFolder` gives.
 - **A broken block** (rule 4): that file is left alone, with a warning on stderr hidden by `--quiet`: `Warning: <path> has a command listing with no end marker; put back the line <!-- /art:commands --> or delete the block.`
   - The file is listed in `broken` and gets no other text line.
-  - When no file was written, updated or current, nothing was done. No warnings print, and it throws a `CommandError` (exit `1`) with the message "The command listing in <paths> has no end marker." (`<paths>` is every broken path, joined with ", ") and the hint "Put back the line <!-- /art:commands --> after it, or delete the block and run art agents again." Otherwise it warns and exits `0`.
+  - When no file was written, updated or current, nothing was done. No broken-block warning prints, and it throws a `CommandError` (exit `1`) with the message "The command listing in <paths> has no end marker." (`<paths>` is every broken path, joined with ", ") and the hint "Put back the line <!-- /art:commands --> after it, or delete the block and run art agents again." Otherwise it warns and exits `0`.
 - **A file it cannot read or write,** or a new AGENTS.md that `createExclusive` finds already there (it appeared during the run): exit `1`, with the path and the reason in the error, and the hint "Check that it is a file you can read and write." Files already written stay written.
 - **Text output** (`<file>` is the absolute path): one line per file, `Wrote the command listing in <file>` (placed), `Updated the command listing in <file>` (changed) or `The command listing in <file> is up to date.`
 - **`--json`:** the result is `{ written: string[], updated: string[], current: string[], broken: string[] }`, absolute paths. Each key is always present, as an empty array when it has none.
