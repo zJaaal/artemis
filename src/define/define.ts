@@ -118,6 +118,15 @@ function validateFlag(name: string, flag: FlagDefinition): void {
     }
 }
 
+/** `result` is kept as written, so only its shape is checked: a plain object. */
+function validateResult(value: unknown): void {
+    const isObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+
+    if (value !== undefined && !isObject) {
+        fail('result must be a JSON Schema object');
+    }
+}
+
 /**
  * Declares a command. The file's path inside the commands folder gives it its name
  * (`commands/setup/uve.js` is `setup uve`), so the definition only describes what it does.
@@ -155,6 +164,7 @@ export const defineCommand: DefineCommandFn = (definition) => {
 
     validateDestructive(destructive);
     validateMarker('dryRun', dryRun);
+    validateResult(extra.result);
     validateArgs(args);
     Object.entries(flags).forEach(([name, flag]) => validateFlag(name, flag));
 

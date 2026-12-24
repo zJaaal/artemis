@@ -39,6 +39,7 @@ import type {
     BuiltinHelpFn,
     CommandEntry,
     CommandHelpFn,
+    CommandManifestFn,
     CreateStyleFn,
     DescribeBuiltinsFn,
     FlagDefinition,
@@ -338,6 +339,11 @@ const describeWord = (word: DescribedWord): ManifestCommand => ({
 
 const describeCommand = (entry: CommandEntry): ManifestCommand =>
     describeWord({ ...entry.definition, id: entry.id, usage: usage(entry) });
+
+export const commandManifest: CommandManifestFn = (entry) => ({
+    ...describeCommand(entry),
+    ...(entry.definition.result === undefined ? {} : { result: entry.definition.result })
+});
 
 /** The words of the shipped binary, described like commands so a caller reads both the same way. */
 export const describeBuiltins: DescribeBuiltinsFn = (builtins) =>

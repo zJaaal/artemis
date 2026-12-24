@@ -41,6 +41,7 @@ import {
     briefListing,
     builtinHelp,
     commandHelp,
+    commandManifest,
     describeBuiltins,
     manifest,
     rootHelp,
@@ -304,18 +305,17 @@ async function execute(
 /** The text and the --json data for something that was resolved. */
 function helpFor(session: Session, target: Exclude<Resolution, { kind: 'unknown' }>): HelpOutput {
     const { bin, registry, style } = session;
-    const everything = manifest(bin, registry);
 
     if (target.kind === 'topic') {
         return {
             text: topicHelp(bin, registry, target.topic, style),
-            data: topicManifest(everything, target.topic.id)
+            data: topicManifest(manifest(bin, registry), target.topic.id)
         };
     }
 
     return {
         text: commandHelp(bin, target.entry, style),
-        data: everything.commands.find((command) => command.id === target.entry.id)
+        data: commandManifest(target.entry)
     };
 }
 

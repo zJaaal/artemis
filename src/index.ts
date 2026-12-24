@@ -24,6 +24,8 @@ export type {
     HistoryRead,
     InferArgs,
     InferFlags,
+    InferResult,
+    JsonSchema,
     NextFn,
     PlanFn,
     ReadHistoryOptions,

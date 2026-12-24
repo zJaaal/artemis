@@ -297,3 +297,22 @@ describe('defineTopic: aliases and default', () => {
         );
     });
 });
+
+describe('defineCommand: result', () => {
+    test('keeps the schema as written', () => {
+        const schema = { type: 'object', 'x-note': 'kept' };
+
+        expect(defineCommand({ description: 'x', run, result: schema }).result).toBe(schema);
+    });
+
+    test.each([
+        { name: 'null', value: null },
+        { name: 'an array', value: [] },
+        { name: 'a string', value: 'object' },
+        { name: 'a function', value: () => ({}) }
+    ])('$name is a TypeError', ({ value }) => {
+        expect(() => defineLoosely({ description: 'x', run, result: value })).toThrow(
+            new TypeError('defineCommand: result must be a JSON Schema object')
+        );
+    });
+});

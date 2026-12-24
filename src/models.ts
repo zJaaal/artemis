@@ -78,6 +78,72 @@ export type InferFlags<TFlags extends FlagDefinitions> = {
 };
 
 // ---------------------------------------------------------------------------------------------
+// Result schemas: the type of `result` in a definition, read from its JSON Schema (types only)
+// ---------------------------------------------------------------------------------------------
+
+/** A JSON Schema, kept as written: a plain object Artemis never reads at runtime. */
+export type JsonSchema = Readonly<Record<string, unknown>>;
+
+type Flatten<T> = { [K in keyof T]: T[K] };
+
+/** The names in `required`; none when the list is not written as constants. */
+type RequiredKeys<TSchema> = TSchema extends {
+    readonly required: readonly (infer TKey extends string)[];
+}
+    ? string extends TKey
+        ? never
+        : TKey
+    : never;
+
+type ObjectResult<TSchema> = TSchema extends { readonly properties: infer TProperties }
+    ? Flatten<
+          {
+              [K in RequiredKeys<TSchema>]: K extends keyof TProperties
+                  ? InferResult<TProperties[K]>
+                  : unknown;
+          } & {
+              [K in Exclude<keyof TProperties, RequiredKeys<TSchema>>]?:
+                  InferResult<TProperties[K]> | undefined;
+          }
+      >
+    : Record<string, unknown>;
+
+type ArrayResult<TSchema> = TSchema extends { readonly items: infer TItems }
+    ? InferResult<TItems>[]
+    : unknown[];
+
+/** One `type` name, with the sibling keywords of the schema it stands in. */
+type TypeResult<TName, TSchema> = TName extends 'string'
+    ? string
+    : TName extends 'number' | 'integer'
+      ? number
+      : TName extends 'boolean'
+        ? boolean
+        : TName extends 'null'
+          ? null
+          : TName extends 'array'
+            ? ArrayResult<TSchema>
+            : TName extends 'object'
+              ? ObjectResult<TSchema>
+              : unknown;
+
+/**
+ * The type a JSON Schema describes, for the subset `const`, `enum`, `anyOf` and `type` (with
+ * `properties`, `required` and `items`), read in that order. Anything else is `unknown`.
+ */
+export type InferResult<TSchema> = TSchema extends { readonly const: infer TValue }
+    ? TValue
+    : TSchema extends { readonly enum: readonly (infer TValue)[] }
+      ? TValue
+      : TSchema extends { readonly anyOf: readonly (infer TOption)[] }
+        ? InferResult<TOption>
+        : TSchema extends { readonly type: readonly (infer TName)[] }
+          ? TypeResult<TName, TSchema>
+          : TSchema extends { readonly type: infer TName }
+            ? TypeResult<TName, TSchema>
+            : unknown;
+
+// ---------------------------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------------------------
 
@@ -223,9 +289,25 @@ export type RunInput<TArgs extends ArgDefinitions, TFlags extends FlagDefinition
     ctx: CommandContext;
 };
 
-export type RunFn<TArgs extends ArgDefinitions, TFlags extends FlagDefinitions> = (
-    input: RunInput<TArgs, TFlags>
-) => unknown;
+/** The value itself, or one with its arrays read-only: what a returned constant may be. */
+type ReadonlyValue<T> = T extends object ? { readonly [K in keyof T]: ReadonlyValue<T[K]> } : T;
+
+/**
+ * What `run` may return: what `result` describes or a promise of it, and anything without one.
+ * `defineCommand` constrains the return type of `run` with it, which keeps a returned literal as
+ * it is written.
+ */
+export type RunResult<TResult extends JsonSchema | undefined> = [TResult] extends [JsonSchema]
+    ? JsonSchema extends TResult
+        ? unknown
+        : ReadonlyValue<InferResult<TResult>> | Promise<ReadonlyValue<InferResult<TResult>>>
+    : unknown;
+
+export type RunFn<
+    TArgs extends ArgDefinitions,
+    TFlags extends FlagDefinitions,
+    TReturn = unknown
+> = (input: RunInput<TArgs, TFlags>) => TReturn;
 
 /**
  * `destructive` as a function of the call: it gets the parsed `args` and `flags` of `run` (typed from the
@@ -239,10 +321,14 @@ export type DestructiveFn<TArgs extends ArgDefinitions, TFlags extends FlagDefin
 // `step` convention) but means a typo in a field name is not a type error. Known fields stay typed.
 export type CommandDefinition<
     TArgs extends ArgDefinitions = ArgDefinitions,
-    TFlags extends FlagDefinitions = FlagDefinitions
+    TFlags extends FlagDefinitions = FlagDefinitions,
+    TResult extends JsonSchema | undefined = JsonSchema | undefined,
+    TReturn extends RunResult<TResult> = RunResult<TResult>
 > = {
     description: string;
-    run: RunFn<TArgs, TFlags>;
+    run: RunFn<TArgs, TFlags, TReturn>;
+    /** A JSON Schema of what `run` returns: typed and shown in the command's own help, never checked. */
+    result?: TResult;
     args?: TArgs;
     flags?: TFlags;
     aliases?: readonly string[];
@@ -260,8 +346,10 @@ export type CommandDefinition<
 /** What `defineCommand` returns: the definition with its defaults filled in. */
 export type Command<
     TArgs extends ArgDefinitions = ArgDefinitions,
-    TFlags extends FlagDefinitions = FlagDefinitions
-> = CommandDefinition<TArgs, TFlags> & {
+    TFlags extends FlagDefinitions = FlagDefinitions,
+    TResult extends JsonSchema | undefined = JsonSchema | undefined,
+    TReturn extends RunResult<TResult> = RunResult<TResult>
+> = CommandDefinition<TArgs, TFlags, TResult, TReturn> & {
     args: TArgs;
     flags: TFlags;
     aliases: readonly string[];
@@ -288,10 +376,12 @@ export type Topic = {
 
 export type DefineCommandFn = <
     const TArgs extends ArgDefinitions = [],
-    const TFlags extends FlagDefinitions = NoFlags
+    const TFlags extends FlagDefinitions = NoFlags,
+    const TResult extends JsonSchema | undefined = undefined,
+    const TReturn extends RunResult<TResult> = RunResult<TResult>
 >(
-    definition: CommandDefinition<TArgs, TFlags>
-) => Command<TArgs, TFlags>;
+    definition: CommandDefinition<TArgs, TFlags, TResult, TReturn>
+) => Command<TArgs, TFlags, TResult>;
 
 /** Whether a value carries a `Symbol.for` tag (a definition's, or an error's), which survives two copies of the package. */
 export type IsTaggedFn = (value: unknown, tag: symbol) => boolean;
@@ -583,6 +673,8 @@ export type TopicHelpFn = (
     topic: TopicEntry,
     style: Style
 ) => string;
+/** The manifest entry of one command in full. */
+export type CommandManifestFn = (entry: CommandEntry) => ManifestCommand;
 export type CommandHelpFn = (bin: string, entry: CommandEntry, style: Style) => string;
 export type BuiltinHelpFn = (bin: string, builtin: Builtin, style: Style) => string;
 /** One word of a binary, as help prints it: a command file's entry and a built-in both fit. */
@@ -628,6 +720,8 @@ export type ManifestCommand = {
     examples?: readonly string[];
     destructive?: true;
     dryRun?: true;
+    /** Only in the entry of one command in full. */
+    result?: JsonSchema;
 };
 
 /** Everything help shows, as data: what an agent reads to know which commands exist. */
