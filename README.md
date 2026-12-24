@@ -92,6 +92,7 @@ Artemis is not an MCP implementation, and it works next to skills rather than in
 - **Honest exit codes.** `0` success, `1` the command failed, `2` the command line was wrong.
 - **No prompt waits forever.** `--yes` and `--json` never prompt, and a question nobody can answer fails with a hint instead of waiting.
 - **Typed.** `run({ args, flags })` is typed from the definition, even in plain JavaScript with `// @ts-check`.
+- **Topics with short names.** `_topic.js` can give a folder aliases (`art exp list`) and a default command, so `art db` runs `db status`.
 - **Local.** Artemis sends nothing anywhere. What reaches the model is whatever a command returns, so return what the agent needs and not everything the command saw.
 - **Small.** ESM only, Node 22 or newer, and one runtime dependency, [`@topcli/prompts`](https://github.com/TopCli/prompts), which has none of its own and is loaded only when a command asks a question.
 
@@ -174,12 +175,13 @@ Other agents have their own allow and deny lists; the idea is the same. Deny rul
 Everything an agent needs to call a command and to write one is in [AGENTS.md](AGENTS.md). An agent that only calls commands starts from `art help --json --brief` (ids, descriptions and how to call each one, `destructive` and `dryRun` marked; `art help --search "<words>"` finds the best few for a goal), then `art help <command> --json` for the one it needs; `art help --agents` prints that contract, with a global or a local install. To write a command or set a project up, `art help --authoring`. The short version:
 
 - **Find, then call.** `help --json --brief`, then one command in full. Call with `--json` to get one object back, branch on the exit code, and read `hint` when `ok` is `false`.
+- **Results have a shape.** A command can declare a JSON Schema for its `result`; `help <command> --json` shows it, and `run` is type-checked against it.
 - **Safety is data.** A `destructive` command needs `--yes` when nobody can answer, and fails before it runs otherwise. Where `dryRun` is marked, `--dry-run` shows the `plan` first.
 - **The next step is in the result.** When a result has `next`, those are the commands to run next.
-- **Quiet runs.** `--quiet` hides warnings and child output; `--log <file>` keeps everything in a file and names it in the envelope, and a failed child comes back with its `tail`.
-- **A failed call says what is valid.** A usage error's `hint` is the command's usage and the global flags, and a failed child can come back with the `errorLines` its `errorPattern` matched.
-- **`art history`** shows the recorded runs of your commands, **`art skill`** writes a short `SKILL.md` from them, and **`art doctor`** says why a stale install runs and which commands keep failing.
-- **`ARTEMIS_ACTOR`** names an agent in `art history` (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
+- **Quiet runs.** `--quiet` hides warnings and child output; `--log <file>` keeps everything in a file and names it in the envelope, and a failed child comes back with its `tail`. Under `--json` a child's output is not shown at all, only its `tail` on failure.
+- **A failed call says what is valid.** A usage error's `hint` is the command's usage and the global flags, and a failed child can come back with the `errorLines` its `errorPattern` matched. An unknown command suggests the commands that match the words typed (`art run tests` suggests `test`).
+- **`art history`** shows the recorded runs of your commands, who ran each one and the commands each one invoked. `ARTEMIS_ACTOR` names an agent (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
+- **`art skill`** writes a short `SKILL.md` from your commands, and **`art doctor`** says why a stale install runs and which commands keep failing.
 
 ## Documentation
 

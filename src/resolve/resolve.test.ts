@@ -4,6 +4,9 @@ import { RESOLUTION_KIND } from '../constants.js';
 import { discover } from '../discover/discover.js';
 import type { Registry } from '../models.js';
 import {
+    clearTypo,
+    closestName,
+    typedWords,
     expandTopicAlias,
     isGlobalFlagToken,
     resolve,
@@ -11,7 +14,11 @@ import {
     splitLeadingFlags,
     suggest
 } from './resolve.js';
-import { COMMANDS_FIXTURE_DIR, TOPIC_DEFAULTS_FIXTURE_DIR } from '../test/constants.js';
+import {
+    COMMANDS_FIXTURE_DIR,
+    HINTS_FIXTURE_DIR,
+    TOPIC_DEFAULTS_FIXTURE_DIR
+} from '../test/constants.js';
 
 let registry: Registry;
 
@@ -92,6 +99,67 @@ describe('suggest', () => {
 
     test('nothing is suggested when no name is close', () => {
         expect(suggest(registry, 'completely-different')).toBeUndefined();
+    });
+});
+
+describe('closestName', () => {
+    let hints: Registry;
+
+    beforeAll(async () => {
+        hints = await discover(HINTS_FIXTURE_DIR);
+    });
+
+    test('answers the nearest name with its edit distance, however far', () => {
+        expect(closestName(hints, 'bugzzzzz')).toEqual({ name: 'bug', distance: 5 });
+    });
+
+    test('of two names as near, answers the first listed', () => {
+        expect(closestName(hints, 'zzz', ['zzy', 'zzx'])).toEqual({ name: 'zzy', distance: 1 });
+    });
+});
+
+describe('clearTypo', () => {
+    let hints: Registry;
+
+    beforeAll(async () => {
+        hints = await discover(HINTS_FIXTURE_DIR);
+    });
+
+    test('a name one edit away is a clear typo', () => {
+        expect(clearTypo(hints, 'db stats')).toBe('db status');
+    });
+
+    test('the only name it starts wins over a nearer spelling', () => {
+        expect(clearTypo(hints, 'con')).toBe('configure');
+    });
+
+    test('a name that is both a command and a topic is one name the start can give', () => {
+        expect(clearTypo(hints, 'depl')).toBe('deploy');
+    });
+
+    test('a name as far as the typed word is long is not a clear typo', () => {
+        expect(clearTypo(hints, 'x')).toBeUndefined();
+    });
+
+    test('the start of two names is not a clear typo', () => {
+        expect(clearTypo(hints, 'sta')).toBeUndefined();
+    });
+
+    test('the start of a topic gives the topic, not one of its commands', () => {
+        expect(clearTypo(hints, 'exper')).toBe('experiments');
+    });
+
+    test('the start of a command in a topic gives the command', () => {
+        expect(clearTypo(hints, 'db sta')).toBe('db status');
+    });
+});
+
+describe('typedWords', () => {
+    test('are the words from the unknown one up to the first flag', () => {
+        expect(typedWords(registry, ['math', 'no', 'such', '--x', 'y'], 'math no')).toEqual([
+            'no',
+            'such'
+        ]);
     });
 });
 

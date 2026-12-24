@@ -68,6 +68,7 @@ import type {
     ParsedCommandLine,
     Recorder,
     SearchRead,
+    UnknownCall,
     Registry,
     Resolution,
     RunCliFn,
@@ -89,7 +90,9 @@ import {
     resolve,
     resolveCall,
     splitLeadingFlags,
-    suggest
+    suggest,
+    clearTypo,
+    typedWords
 } from '../resolve/resolve.js';
 import { printResult } from './report.js';
 import { flagWithoutCommand } from '../utils/flag-without-command.js';
@@ -120,41 +123,74 @@ function idsSharingAWord(registry: Registry, name: string): string[] {
         .slice(0, UNKNOWN_COMMAND_MAX_IDS);
 }
 
-const unknownHint = (
-    bin: string,
-    registry: Registry,
-    name: string,
-    builtins: readonly Builtin[] = []
-): string => {
-    const match = suggest(
-        registry,
-        name,
-        builtins.map((builtin) => builtin.id)
-    );
+const didYouMean = (name: string): string => `Did you mean "${name}"?`;
 
-    if (match) {
-        return `Did you mean "${match}"?`;
+const didYouMeanOneOf = (ids: readonly string[]): string =>
+    `Did you mean one of: ${ids.map((id) => `"${id}"`).join(', ')}?`;
+
+/** The topic an unknown name is inside of, if it is inside one: `db foo` is inside `db`. */
+function topicAround(registry: Registry, name: string): string | undefined {
+    const topic = name.split(ID_SEPARATOR).slice(0, -1).join(ID_SEPARATOR);
+
+    return registry.topics.has(topic) ? topic : undefined;
+}
+
+/** The ids `help --search` finds for the words typed, inside the topic they were typed in. */
+function idsByMeaning({ bin, registry, name, typed }: UnknownCall): string[] {
+    const query = typed.join(' ');
+    const found = searchResult(manifest(bin, registry), query, topicAround(registry, name));
+
+    return found.matches.slice(0, UNKNOWN_COMMAND_MAX_IDS).map((match) => match.id);
+}
+
+/**
+ * What an unknown command may have meant, from the surest guess to the least: a clear typo, the
+ * commands whose text matches the words, a more distant spelling, ids sharing a word, the listing.
+ */
+function unknownHint(call: UnknownCall): string {
+    const { bin, registry, name, builtins } = call;
+    const builtinIds = builtins.map((builtin) => builtin.id);
+    const typo = clearTypo(registry, name, builtinIds);
+
+    if (typo !== undefined) {
+        return didYouMean(typo);
+    }
+
+    const meant = idsByMeaning(call);
+
+    if (meant.length) {
+        return didYouMeanOneOf(meant);
+    }
+
+    const spelled = suggest(registry, name, builtinIds);
+
+    if (spelled !== undefined) {
+        return didYouMean(spelled);
     }
 
     const sharing = idsSharingAWord(registry, name);
 
     if (sharing.length) {
-        return `Did you mean one of: ${sharing.map((id) => `"${id}"`).join(', ')}?`;
+        return didYouMeanOneOf(sharing);
     }
 
     // Inside a topic, point at that topic's list rather than the whole CLI
-    const topic = name.split(ID_SEPARATOR).slice(0, -1).join(ID_SEPARATOR);
+    const topic = topicAround(registry, name);
 
-    const listing = registry.topics.has(topic)
+    const listing = topic
         ? `${bin} help ${topic} ${BRIEF_LISTING_FLAGS}`
         : `${bin} help ${BRIEF_LISTING_FLAGS}`;
 
     return `Run "${listing}" to see the commands.`;
-};
+}
 
-const unknownCommand = ({ bin, registry, builtins }: Session, name: string): UsageError =>
+const unknownCommand = (
+    { bin, registry, builtins = [] }: Session,
+    name: string,
+    typed: readonly string[]
+): UsageError =>
     new UsageError(`Unknown command "${name}".`, {
-        hint: unknownHint(bin, registry, name, builtins)
+        hint: unknownHint({ bin, registry, builtins, name, typed })
     });
 
 /** The word of the binary itself that these help words name, if any: `help state`. */
@@ -407,7 +443,11 @@ function showBriefFor(session: Session, words: string[]): void {
     const target = builtinNamed(session, words) ? undefined : resolve(registry, words);
 
     if (target?.kind === RESOLUTION_KIND.UNKNOWN) {
-        throw unknownCommand(session, target.name);
+        throw unknownCommand(
+            session,
+            target.name,
+            typedWords(session.registry, words, target.name)
+        );
     }
 
     if (target?.kind !== RESOLUTION_KIND.TOPIC) {
@@ -537,7 +577,11 @@ function searchScope(session: Session, words: string[]): string | undefined {
     const target = resolve(session.registry, words);
 
     if (target.kind === RESOLUTION_KIND.UNKNOWN) {
-        throw unknownCommand(session, target.name);
+        throw unknownCommand(
+            session,
+            target.name,
+            typedWords(session.registry, words, target.name)
+        );
     }
 
     if (target.kind === RESOLUTION_KIND.COMMAND) {
@@ -588,7 +632,11 @@ function showHelpFor(session: Session, words: string[]): void {
     const target = resolve(session.registry, words);
 
     if (target.kind === RESOLUTION_KIND.UNKNOWN) {
-        throw unknownCommand(session, target.name);
+        throw unknownCommand(
+            session,
+            target.name,
+            typedWords(session.registry, words, target.name)
+        );
     }
 
     session.state.commandId =
@@ -668,13 +716,13 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         const hint =
             target.suggestion === target.name
                 ? `Flags go after the command: ${session.bin} ${target.suggestion} <flags>`
-                : `Did you mean "${target.suggestion}"?`;
+                : didYouMean(target.suggestion);
 
         throw new UsageError(`Unknown command "${target.name}".`, { hint });
     }
 
     if (target.kind === RESOLUTION_KIND.UNKNOWN) {
-        throw unknownCommand(session, target.name);
+        throw unknownCommand(session, target.name, typedWords(session.registry, rest, target.name));
     }
 
     if (target.kind === RESOLUTION_KIND.TOPIC) {

@@ -4,6 +4,11 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+### Changed
+
+- An unknown command's hint names the commands whose description matches the words typed when no name is a clear typo (`art run tests` suggests `test`, not `bug`).
+- Internal: `test:all` checks only the files git tracks.
+
 ## 1.5.0 (2026-12-24)
 
 ### Added
@@ -17,7 +22,6 @@ What changed in each release, newest first. Breaking entries link to their secti
 - `history` and `readHistory` sort by the time each command started, and hide invoked lines unless `--all` or a command is named.
 - The health checks of `doctor` count invoked runs.
 - Internal: string value sets and the remaining magic numbers are named constants (no behavior change).
-- Internal: `test:all` checks only the files git tracks.
 
 ## 1.4.0 (2026-12-24)
 
