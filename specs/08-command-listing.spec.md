@@ -55,7 +55,7 @@ Call the one you need directly, with `--json`; `npx art help <command> --json` g
 
 ### What `commandListing(listing: BriefListing): string` writes
 
-It is pure, in a new `src/cli/listing.ts`. Its input is `briefListing(manifest(...))`, minus the project commands hidden by a word of the binary (`init.js` is not listed as a command). Its output is LF line endings, with no trailing newline.
+It is pure, in a new `src/cli/listing.ts`. Its input is `briefListing(manifest(...))` as it is. `commandListing` itself drops every command and topic whose first word is a word of the binary (`WORD_NAMES`) or `help`, so `init.js` or an `agents/` folder is not listed. Aliases do not count. Whether the list folds stays as `briefListing` decided. Its output is LF line endings, with no trailing newline.
 
 - **The start marker line,** then the **lead line** (as above, with `npx <bin>`, `bin` = `listing.brief.bin`), then a blank line, then the list, then the **end marker** line.
 - **Not folded:** one line per command, in the brief listing's order: `` - `npx <bin> <usage>` <description><notes> ``.
@@ -94,20 +94,31 @@ It is pure, in a new `src/cli/listing.ts`. Its input is `briefListing(manifest(.
 
 ### `art agents`
 
-A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agents'`, added to `BUILTINS`, `DOCTOR_CHECK`'s words check, the `launch.ts` word table and `help --json`'s `builtins`.
+A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agents'`.
+- **Where it is added:** the `launch.ts` word table, and `BUILTINS`, right after `skill`, with:
+  - `AGENTS_USAGE_LINE = 'agents [--quiet] [--json]'`;
+  - the description "Write the list of commands into AGENTS.md";
+  - `args: []`, `flags: {}`, `examples: ['agents']`.
+- **What follows from `BUILTINS`:** `WORD_NAMES`, `help --json`'s `builtins` and doctor's words check all derive from it, so they need no change of their own.
+- **A project command called `agents`:** `art agents` warns about it on stderr, hidden by `--quiet`, as `skill` does (`AGENTS_SHADOW_WARNING`).
 
 - **Usage:** `art agents [--json] [--quiet]`. It takes no arguments and no other flags. `--help` and `--help --json` are as for the other words. `--dry-run`, `--log` and `--yes` are usage errors (exit `2`), like every built-in word.
   - It is not destructive: it changes nothing outside its own block, so it never asks.
 - **What it does:**
-  1. Finds the project, as `doctor` does: it works from any folder inside it, and it never creates a project.
-  2. Loads the commands (`discover`). Their load warnings go to stderr, hidden by `--quiet`. Commands that do not load are left out, as `help` leaves them out.
+  1. Finds the project with `projectOrThrow`, then checks the commands folder with `assertCommandsFolder`. That function is today's private `missingCommandsError` check in `launch.ts`, moved to `src/cli/project.ts` and used by both. It works from any folder inside the project and never creates one.
+  2. Loads the commands (`discover`). Each load warning goes to stderr once, hidden by `--quiet`. Commands that do not load are left out, as `help` leaves them out.
   3. Builds the block (`commandListing`) and places or refreshes it in each file, by the rules above.
-- **No project** (no `package.json` upwards that is one, or no commands folder): exit `1` with the existing hint for that case.
-- **A broken block** (rule 4): that file is left alone with a warning on stderr, `Warning: <file> has a command listing with no end marker; put back the line <!-- /art:commands --> or delete the block.`, and the run still exits `0` when the other files are done.
-- **A file it cannot write:** exit `1`, with the path and the reason in the error.
-- **Text output:** one line per file, `Wrote the command listing in <file>` (placed), `Updated the command listing in <file>` (changed) or `The command listing in <file> is up to date.`
+- **No project** (no `package.json` upwards that is one, or no commands folder): exit `1` with the hint `projectOrThrow` or `assertCommandsFolder` gives.
+- **A broken block** (rule 4): that file is left alone, with a warning on stderr hidden by `--quiet`: `Warning: <path> has a command listing with no end marker; put back the line <!-- /art:commands --> or delete the block.`
+  - The file gets no text line and is in none of `written`, `updated` or `current`.
+  - The run exits `0`, even when it is the only file.
+- **A file it cannot read or write:** exit `1`, with the path and the reason in the error. Files already written stay written.
+- **Text output** (`<file>` is the absolute path): one line per file, `Wrote the command listing in <file>` (placed), `Updated the command listing in <file>` (changed) or `The command listing in <file> is up to date.`
 - **`--json`:** the result is `{ written: string[], updated: string[], current: string[] }`, absolute paths. Each key is always present, as an empty array when it has none.
-- **Pure core:** a pure `planAgents(files, block): AgentsPlan` (in `src/cli/agents.ts`, the command in `src/cli/agents-command.ts`, mirroring `skill.ts`/`skill-command.ts`) decides, for each file, `write`, `update`, `current`, `broken` or `skip`. The command reads, calls it and writes.
+- **Pure core:** `planAgents({ dir, agents, claude }, block): AgentsStep[]`, in `src/cli/agents.ts`. The command is in `src/cli/agents-command.ts`, mirroring `skill.ts` and `skill-command.ts`.
+  - **Input:** `agents` and `claude` are `TextFile | undefined` (missing files are `undefined`), and `dir` is the project root, where a missing AGENTS.md is created.
+  - **Output:** one `{ path, action, text? }` per file, AGENTS.md first. `action` is a value of the as-const `AGENTS_ACTION`: `write`, `update`, `current`, `broken` or `skip`. `text` is there for `write` and `update`.
+  - **The command** reads the files, calls it and writes.
 - **`art init` is unchanged:** its code, result, text and contract stay as in 1.5.1.
 
 ### `art new`
@@ -115,7 +126,7 @@ A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agen
 After it writes the new command's file, `art new` refreshes the block of each file that already has a complete one (rule 1 only; it never places a block where there is none).
 
 - **Loading:** `NewCommandFn` returns a promise. `new` imports the commands (`discover`) only when at least one file has a block, and loads nothing otherwise. Load warnings print on stderr, hidden by `--quiet`.
-- **Failures:** any failure of the refresh (reading, loading or writing) is one warning on stderr, `Warning: could not update the command listing in <file>: <reason>`, hidden by `--quiet`. `new` still exits `0`: the command file is written, and that is what `new` promised.
+- **Failures:** any failure of the refresh (reading, loading or writing) is a warning on stderr, `Warning: could not update the command listing in <file>: <reason>` (absolute path), hidden by `--quiet`. A load failure gives one warning per file that has a block, each naming its file. `new` still exits `0`: the command file is written, and that is what `new` promised.
 - **The result:** text prints `Updated the command listing in <file>` after the `Created` line. Under `--json`, the result gains `listing` (absolute paths), only when at least one file was refreshed.
 
 ### `art doctor`
@@ -128,14 +139,18 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
 
 | Case | Status | Message / fix |
 | --- | --- | --- |
-| The commands could not be read (no folder, bad settings) | `ok` | "Not checked: the commands could not be read." |
+| The commands could not be read (no folder, bad settings); this row wins over every other | `ok` | "Not checked: the commands could not be read." |
 | No file has a start marker | `ok` | "No command listing." |
 | Every block equals the expected one (line endings normalized) | `ok` | "The command listing is up to date." |
 | A block differs | `warn` | "The command listing in <file> is out of date." / "Run art agents to update it." |
 | A start marker without an end | `warn` | "The command listing in <file> has no end marker." / "Put back the line `<!-- /art:commands -->` after it, or delete the block and run art agents." |
 
-- **`art agents` works from any folder** of the project, so the fixes need no path.
-- **More than one file:** each file gets its own sentence (a missing end marker wins over out of date for that file). The messages are joined with "; ", and so are the fixes, as `words` and `state` do.
+- **Order:** the rows apply top to bottom; the first that matches wins.
+- **`<file>`** is the file name (`AGENTS.md`, `CLAUDE.md`). `art agents` works from any folder of the project, so the fixes need no path.
+- **More than one file:**
+  - each file gets its own sentence, and a missing end marker wins over out of date for that file;
+  - the sentences are joined with "; ", each without its trailing full stop except the last ("The command listing in AGENTS.md is out of date; the command listing in CLAUDE.md has no end marker.");
+  - the fixes are joined the same way, and a fix that repeats is stated once.
 - **Exit code:** a warning never makes `doctor` exit `1`.
 
 ## 3. Placement and rules
@@ -209,7 +224,8 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - `--json` has `written`, `updated` and `current`;
     - `--dry-run` exits 2;
     - no project exits 1;
-    - a project command called `agents` is reported by doctor's words check.
+    - a project command called `agents` is warned about by `art agents` and reported by doctor's words check;
+    - `commandListing` leaves out an `agents/` topic and a command named `help`.
   - **`art new`:**
     - refreshes an existing block, with `listing` in the JSON;
     - places nothing and loads nothing where there is no block;
@@ -217,8 +233,8 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
   - **`art doctor`:**
     - each row of the table;
     - two files in different states;
-    - a run from a subfolder names the project root in the fix.
-  - **Intended edits:** the two tests in `src/cli/doctor.test.ts` that list the check ids in order gain `listing`, and the words lists that name the built-ins gain `agents`. No other existing expectation changes.
+    - a run from a subfolder finds the listing.
+  - **Intended edits:** the two tests in `src/cli/doctor.test.ts` that list the check ids in order gain `listing`, the tests in `src/cli/launch.test.ts` that list the built-ins' ids and usages in order gain `agents` after `skill`, and the other words lists that name the built-ins gain `agents`. No other existing expectation changes.
 - **`check-bin`:** `art init` then `art agents` in a temporary project writes a block that lists `hello`, and `art doctor` reports `listing` as `ok`.
 
 ## After this spec (not part of it)
