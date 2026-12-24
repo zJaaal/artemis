@@ -4,10 +4,13 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+## 1.5.1 (2026-12-24)
+
 ### Changed
 
 - An unknown command's hint names the commands whose description matches the words typed when no name is a clear typo (`art run tests` suggests `test`, not `bug`).
 - Internal: `test:all` checks only the files git tracks.
+- The Release workflow's summary shows the approve command with the stage id.
 
 ## 1.5.0 (2026-12-24)
 
