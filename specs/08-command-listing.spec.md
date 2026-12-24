@@ -93,7 +93,7 @@ Rules 2 and 3 give the action `write`.
 **Which files:**
 - **Refreshing and checking:** `art agents`, `art new` and `art doctor` refresh or check every file among AGENTS.md and CLAUDE.md (in the project root) that has a block, once per real path. A CLAUDE.md that is a link to AGENTS.md is written and reported once.
 - **First placement, only by `art agents`:**
-  - **AGENTS.md** gets the block by rule 2, or rule 3 without a pointer. A missing AGENTS.md is created, with `NEW_AGENTS_TITLE`, a blank line and the block, only when CLAUDE.md neither has the block nor gets it in this run. In a project whose only agent file is a CLAUDE.md with the pointer, the block goes there, and no AGENTS.md appears with a second copy.
+  - **AGENTS.md** gets the block by rule 2, or rule 3 without a pointer. A missing AGENTS.md is created, with `NEW_AGENTS_TITLE`, a blank line and the block, only when CLAUDE.md has no start marker (a broken block counts as having one) and does not get the block in this run. In a project whose only agent file is a CLAUDE.md with the pointer, the block goes there, and no AGENTS.md appears with a second copy.
   - **CLAUDE.md** gets it only by rule 2: when it exists, does not import AGENTS.md (`AGENTS_IMPORT`) and has the pointer. It never gets a block appended, and it is never created.
 - **`art new`** only refreshes (rule 1). It never places a block.
 
@@ -121,13 +121,13 @@ A new word of the shipped `art`, like `skill` and `doctor`: `AGENTS_WORD = 'agen
 - **No project** (no `package.json` upwards that is one, or no commands folder): exit `1` with the hint `projectOrThrow` or `assertCommandsFolder` gives.
 - **A broken block** (rule 4): that file is left alone, with a warning on stderr hidden by `--quiet`: `Warning: <path> has a command listing with no end marker; put back the line <!-- /art:commands --> or delete the block.`
   - The file is listed in `broken` and gets no other text line.
-  - When no file was written, updated or current, nothing was done: it throws a `CommandError` (exit `1`) with the message "The command listing in <path> has no end marker." and the hint "Put back the line <!-- /art:commands --> after it, or delete the block and run art agents again." Otherwise it warns and exits `0`.
-- **A file it cannot read or write:** exit `1`, with the path and the reason in the error, and the hint "Check that it is a file you can read and write." Files already written stay written.
+  - When no file was written, updated or current, nothing was done. No warnings print, and it throws a `CommandError` (exit `1`) with the message "The command listing in <paths> has no end marker." (`<paths>` is every broken path, joined with ", ") and the hint "Put back the line <!-- /art:commands --> after it, or delete the block and run art agents again." Otherwise it warns and exits `0`.
+- **A file it cannot read or write,** or a new AGENTS.md that `createExclusive` finds already there (it appeared during the run): exit `1`, with the path and the reason in the error, and the hint "Check that it is a file you can read and write." Files already written stay written.
 - **Text output** (`<file>` is the absolute path): one line per file, `Wrote the command listing in <file>` (placed), `Updated the command listing in <file>` (changed) or `The command listing in <file> is up to date.`
 - **`--json`:** the result is `{ written: string[], updated: string[], current: string[], broken: string[] }`, absolute paths. Each key is always present, as an empty array when it has none.
 - **Pure core:** `planAgents({ dir, agents, claude }, block): AgentsStep[]`, in `src/cli/agents.ts`. The command is in `src/cli/agents-command.ts`, mirroring `skill.ts` and `skill-command.ts`.
   - **Input:** `agents` and `claude` are `TextFile | undefined` (missing files are `undefined`), and `dir` is the project root, where a missing AGENTS.md is created.
-  - **Output:** one `{ path, action, text? }` per file, AGENTS.md first. `action` is a value of the as-const `AGENTS_ACTION`: `write`, `update`, `current`, `broken` or `skip`. `text` is there for `write` and `update`.
+  - **Output:** one `{ path, action, text? }` per file, AGENTS.md first. `action` is a `ListingAction`, a value of `LISTING_ACTION`, the same object `placeListing` uses. `text` is there for `write` and `update`.
   - **The command** reads the files, calls it and writes.
 - **`art init` is unchanged:** its code, result, text and contract stay as in 1.5.1.
 
@@ -144,29 +144,32 @@ After it writes the new command's file, `art new` refreshes the block of each fi
 One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object), after `words`.
 
 **`DoctorFacts` gains `listing`:**
-- **Each file with a block:** its path, and its block's text or `noEnd: true`.
+- **Each file with a block, or one that cannot be read:** `{ path, text }`, `{ path, noEnd: true }` or `{ path, problem }`, where `problem` is the reason it could not be read.
 - **The expected block,** or `undefined` when the commands could not be read.
 
 | Case | Status | Message / fix |
 | --- | --- | --- |
-| The commands could not be read (no folder, bad settings); this row wins over every other | `ok` | "Not checked: the commands could not be read." |
+| The commands could not be read (no folder, bad settings) | `ok` | "Not checked: the commands could not be read." |
 | A file cannot be read | `warn` | "Cannot read <file>: <reason>." / "Check that it is a file you can read." |
 | No file has a start marker | `ok` | "No command listing." |
 | Every block equals the expected one (line endings normalized) | `ok` | "The command listing is up to date." |
 | A block differs | `warn` | "The command listing in <file> is out of date." / "Run art agents to update it." |
 | A start marker without an end | `warn` | "The command listing in <file> has no end marker." / "Put back the line `<!-- /art:commands -->` after it, or delete the block and run art agents." |
 
-- **Order:** the rows apply top to bottom; the first that matches wins.
+- **Order:**
+  - The first row wins over everything.
+  - Otherwise each file gives at most one sentence, from the first of these rows it matches: cannot be read, no end marker, out of date.
+  - The two `ok` rows ("No command listing.", "up to date") apply only when no file gave a sentence.
 - **`<file>`** is the file name (`AGENTS.md`, `CLAUDE.md`). `art agents` works from any folder of the project, so the fixes need no path.
 - **More than one file:**
-  - each file gets its own sentence, and a missing end marker wins over out of date for that file;
-  - the sentences are joined with "; ", each without its trailing full stop except the last ("The command listing in AGENTS.md is out of date; the command listing in CLAUDE.md has no end marker.");
+  - each file gets its own sentence, as above;
+  - the sentences are joined with "; ", each keeping its capital and losing its trailing full stop except the last ("The command listing in AGENTS.md is out of date; The command listing in CLAUDE.md has no end marker.");
   - the fixes are joined the same way, and a fix that repeats is stated once.
 - **Exit code:** a warning never makes `doctor` exit `1`.
 
 ## 3. Placement and rules
 
-- **Pure:** `commandListing`, `placeListing` and the doctor comparison, in `src/cli/listing.ts`. Their types are in models.ts.
+- **Pure:** `visibleManifest`, `findListing`, `commandListing`, `placeListing` and the doctor comparison in `src/cli/listing.ts`, and `planAgents` in `src/cli/agents.ts`. Their types are in models.ts.
 - **Constants:** markers, the start-line template, the lead line, `POINTER_LEAD`, `AGENTS_WORD`, its usage line and its text lines go in `src/constants.ts` or `src/cli/constants.ts`, following where their neighbours live. The as-const rule applies to any value set.
 - **No new suffix constants:** the note text is reused from `help.ts`.
 - **The pointer:** its text and size are unchanged (`INIT_POINTER_MAX_BYTES`), apart from using `POINTER_LEAD`.
@@ -206,13 +209,21 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - a topic of one command reads `(1 command)`;
     - a topic without a description has no double space;
     - the top-level commands come after the topics;
-    - a hidden topic (`state/`) is left out and not counted;
     - a custom `bin`;
     - built-ins left out;
-    - a command hidden by a built-in left out;
     - no commands;
     - a description with a line break;
     - a usage with a backtick.
+  - **`visibleManifest`:**
+    - a hidden command (`init.js`) is removed;
+    - a hidden topic (`state/`) and its commands are removed;
+    - a command named `help` is removed;
+    - a project of 41 commands, one of them hidden, no longer folds.
+  - **`findListing`:**
+    - none;
+    - complete;
+    - broken;
+    - an end marker before the start counts as broken.
   - **`placeListing`:**
     - rule 1, with the text around the block kept byte for byte;
     - rule 1 with no change;
@@ -236,17 +247,17 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - after a command file is added, a run updates the block;
     - it runs from a subfolder;
     - a broken command file is left out, with its warning;
-    - a broken block warns and exits 0;
-    - `--json` has `written`, `updated` and `current`;
+    - `--json` has `written`, `updated`, `current` and `broken`;
     - `--dry-run`, `--log`, `--yes` and an argument each exit 2 (four tests);
     - no project exits 1;
     - a missing commands folder exits 1;
     - only CLAUDE.md with the pointer: the block goes there and no AGENTS.md is created;
-    - a lone broken block exits 1 with the hint; a broken block next to a good file warns, exits 0 and is in `broken`;
+    - a lone broken block exits 1 with the hint;
+    - a broken block next to a good file warns, exits 0 and is in `broken`;
     - a file it cannot write exits 1 with the hint;
     - a published tool's own `agents` command still runs;
-    - a project command called `agents` is warned about by `art agents` and reported by doctor's words check;
-    - `commandListing` leaves out an `agents/` topic and a command named `help`.
+    - a project command called `agents` is warned about by `art agents`;
+    - a project command called `agents` is reported by doctor's words check.
   - **`art new`:**
     - refreshes an existing block, with `listing` in the JSON;
     - places nothing and loads nothing where there is no block;
