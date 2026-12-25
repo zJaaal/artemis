@@ -909,14 +909,8 @@ export type Bound = {
 /** What a range body (`1`, `1.2`, `1.2.3`, `1.x`) says: the numbers given, in order. A `*` first part gives none. */
 export type RangeBody = { numbers: number[] };
 
-/** What the words after a word with no arguments (`doctor`, `agents`) ask for. */
-export type PlainWordsRead = { json: boolean; help: boolean; quiet: boolean };
-
-/** The words after a word that takes no arguments; anything but its flags is a UsageError. */
-export type ParsePlainWordsFn = (
-    words: readonly string[],
-    of: { word: string; usage: string }
-) => PlainWordsRead;
+/** What the words after `doctor` ask for. */
+export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean };
 
 export type ParseVersionFn = (text: string) => Version | undefined;
 export type CheckRangeFn = (version: string, range: string) => RangeVerdict;
@@ -1052,13 +1046,6 @@ export type SkillWords = {
 };
 
 export type ParseSkillWordsFn = (words: readonly string[]) => SkillWords;
-
-/** `art agents [--quiet] [--json]`. Returns the exit code. */
-export type AgentsCommandFn = (
-    words: string[],
-    options: CliOptions,
-    cwd: string
-) => Promise<number>;
 
 /** `art skill [--write <path>] [--yes] [--quiet] [--json]`. Returns the exit code. */
 export type SkillCommandFn = (words: string[], options: CliOptions, cwd: string) => Promise<number>;
@@ -1642,13 +1629,6 @@ export type ResolveStateDirFn = (project: Project) => string;
  */
 export type ResolveAuditFileFn = (project: Project, route: CliRoute) => string | undefined;
 
-/** Throws a CommandError that says what to create when the commands folder is not there. */
-export type AssertCommandsFolderFn = (
-    settings: CliSettings,
-    project: Project,
-    route: CliRoute
-) => void;
-
 /** The project of a folder, or a CommandError that says what to create (`noProjectError` of the route). */
 export type ProjectOrThrowFn = (cwd: string, route: CliRoute) => Project;
 
@@ -1782,7 +1762,7 @@ export type WordHelpFn = (word: {
 export type InitCommandFn = (words: string[], options: CliOptions, cwd: string) => number;
 
 // ---------------------------------------------------------------------------------------------
-// The command listing in AGENTS.md (`art agents`)
+// The command listing in AGENTS.md
 // ---------------------------------------------------------------------------------------------
 
 export type ListingAction = (typeof LISTING_ACTION)[keyof typeof LISTING_ACTION];
@@ -1817,14 +1797,14 @@ export type ListingProblem = { message: string; fix: string };
 export type ListingCheckFn = (facts: ListingFacts) => Omit<DoctorCheck, 'id'>;
 
 /** The files the listing lives in; a missing one is undefined. `dir` is where a missing AGENTS.md goes. */
-export type AgentsInput = {
+export type FixInput = {
     dir: string;
     agents: TextFile | undefined;
     claude: TextFile | undefined;
 };
 
 /** What happens to one file; `text` is there for a file to write. */
-export type AgentsStep = { path: string; action: ListingAction; text?: string };
+export type FixStep = { path: string; action: ListingAction; text?: string };
 
 export type AgentFilePathsFn = (root: string) => [agents: string, claude: string];
 export type ReadAgentFileFn = (file: string) => TextFile | undefined;
@@ -1844,7 +1824,10 @@ export type RefreshListingFn = (
     settings: Pick<CliSettings, 'bin' | 'commandsDir'>
 ) => Promise<ListingRefresh>;
 
-export type PlanAgentsFn = (input: AgentsInput, block: string) => AgentsStep[];
+/** `APPEND` for `doctor --fix`, `PLACE` for `art new`, which creates no file and appends nothing. */
+export type FixMode = typeof PLACE_MODE.APPEND | typeof PLACE_MODE.PLACE;
+
+export type PlanFixFn = (input: FixInput, block: string, mode: FixMode) => FixStep[];
 
 // ---------------------------------------------------------------------------------------------
 // `art state`

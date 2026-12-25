@@ -8,12 +8,12 @@ import {
     NEW_AGENTS_TITLE,
     PLACE_MODE
 } from '../constants.js';
-import type { AgentsStep, PlaceMode, PlanAgentsFn, TextFile } from '../models.js';
+import type { FixStep, PlaceMode, PlanFixFn, TextFile } from '../models.js';
 import { findListing, importsAgents, placeListing } from './listing.js';
 
-// Pure: what `art agents` does to AGENTS.md and CLAUDE.md.
+// Pure: what `art new` and `art doctor --fix` do to AGENTS.md and CLAUDE.md.
 
-function stepOf(file: TextFile, block: string, mode: PlaceMode): AgentsStep {
+function stepOf(file: TextFile, block: string, mode: PlaceMode): FixStep {
     const { text, action } = placeListing(file.text, block, mode);
     const writes = action === LISTING_ACTION.WRITE || action === LISTING_ACTION.UPDATE;
 
@@ -22,10 +22,11 @@ function stepOf(file: TextFile, block: string, mode: PlaceMode): AgentsStep {
 
 /**
  * One step per file, AGENTS.md first. A file reached by two names (a link) is one step. CLAUDE.md
- * never gets a block appended, and is never created; a missing AGENTS.md is created unless CLAUDE.md
- * has a block already or gets one now, so no second copy appears.
+ * never gets a block appended, and is never created. Under `APPEND` a missing AGENTS.md is created
+ * unless CLAUDE.md has a block already or gets one now, so no second copy appears; `PLACE` creates
+ * nothing.
  */
-export const planAgents: PlanAgentsFn = ({ dir, agents, claude }, block) => {
+export const planFix: PlanFixFn = ({ dir, agents, claude }, block, mode) => {
     const own = claude !== undefined && claude.real !== agents?.real ? claude : undefined;
 
     const claudeStep =
@@ -36,14 +37,14 @@ export const planAgents: PlanAgentsFn = ({ dir, agents, claude }, block) => {
         (own !== undefined && findListing(own.text).kind !== LISTING_KIND.NONE) ||
         claudeStep?.action === LISTING_ACTION.WRITE;
 
-    const created: AgentsStep = {
+    const created: FixStep = {
         path: path.join(dir, AGENTS_DOC_FILE),
         action: LISTING_ACTION.WRITE,
         text: `${NEW_AGENTS_TITLE}${LF_EOL}${LF_EOL}${block}${LF_EOL}`
     };
 
-    const missing = inClaude ? undefined : created;
-    const agentsStep = agents ? stepOf(agents, block, PLACE_MODE.APPEND) : missing;
+    const missing = mode === PLACE_MODE.APPEND && !inClaude ? created : undefined;
+    const agentsStep = agents ? stepOf(agents, block, mode) : missing;
 
     return [agentsStep, claudeStep].filter((step) => step !== undefined);
 };

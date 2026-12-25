@@ -1,7 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EXIT_CODE, LOG_FLAG, URL_LIKE, CLI_ROUTE } from '../constants.js';
+import {
+    CONFIG_KEY,
+    EXIT_CODE,
+    LOG_FLAG,
+    MANIFEST_FILE,
+    URL_LIKE,
+    CLI_ROUTE
+} from '../constants.js';
 import { isFolder } from '../edges/files.js';
 import { currentProcess } from '../edges/process.js';
 import { workingDirectory } from '../edges/system.js';
@@ -22,7 +29,6 @@ import { messageOf } from '../utils/error-message.js';
 import { hasLogFlag, splitLeadingFlags } from '../resolve/resolve.js';
 import { jsonRequested, quietRequested } from '../utils/terminator.js';
 import {
-    AGENTS_WORD,
     BUILTINS,
     DOCTOR_WORD,
     HISTORY_BUILTINS,
@@ -36,13 +42,13 @@ import { historyCommand, shippedHistory, writeHistoryHelp } from './history-comm
 import { parseHistoryWords } from './history.js';
 import { newCommand } from './new-command.js';
 import { skillCommand } from './skill-command.js';
-import { agentsCommand } from './agents-command.js';
 import { doctorCommand } from './doctor-command.js';
 import { initCommand } from './init-command.js';
 import { assertLeadingFlags } from './state.js';
 import { stateCommand } from './state-command.js';
-import { assertCommandsFolder, projectOrThrow } from './project.js';
+import { projectOrThrow } from './project.js';
 import { resolveAuditFile, resolveSettings } from './settings.js';
+import { pointsOutside } from '../utils/points-outside.js';
 import { flagWithoutCommand } from '../utils/flag-without-command.js';
 import { versionWarning } from './version-warning.js';
 
@@ -71,11 +77,42 @@ const folderOfRoot: FolderOfRootFn = (root) => {
     return isFolder(target) ? target : path.dirname(target);
 };
 
+/**
+ * The commands folder is missing. For a person running a project: create it, or point `commandsDir`
+ * at a parent's (unless it already points outside). For a published tool the end user cannot fix
+ * anything, so the hint is for its author, and never suggests running another package's commands.
+ */
+const missingCommandsError = (commandsDir: string, projectRoot: string, route: CliRoute) => {
+    const manifestPath = path.join(projectRoot, MANIFEST_FILE);
+    const create = `Create ${commandsDir}, or set "${CONFIG_KEY}": { "commandsDir" } in ${manifestPath}.`;
+
+    const parent =
+        ' If the commands live in a parent folder, point commandsDir at them, for example "../commands".';
+
+    const author = ` If this is a published tool, its author has to ship the commands folder (add it to "files" in ${MANIFEST_FILE}).`;
+
+    if (route === CLI_ROUTE.OWN) {
+        return new CommandError(`Commands folder not found: ${commandsDir}`, {
+            hint: create + author
+        });
+    }
+
+    return new CommandError(`Commands folder not found: ${commandsDir}`, {
+        hint: pointsOutside(commandsDir, projectRoot) ? create : create + parent
+    });
+};
+
+/** The commands folder of the settings of a project must exist: or a CommandError that says what to create. */
+function assertCommandsFolder(settings: CliSettings, project: Project, route: CliRoute): void {
+    if (!isFolder(settings.commandsDir)) {
+        throw missingCommandsError(settings.commandsDir, project.root, route);
+    }
+}
+
 const SHIPPED_WORDS: readonly ShippedWord[] = [
     { word: INIT_WORD, run: initCommand },
     { word: STATE_WORD, run: (words, host, cwd) => stateCommand(words, host, cwd) },
     { word: SKILL_WORD, run: skillCommand },
-    { word: AGENTS_WORD, run: agentsCommand },
     { word: DOCTOR_WORD, run: doctorCommand },
     { word: HISTORY_WORD, run: shippedHistory },
     { word: NEW_WORD, run: newCommand }

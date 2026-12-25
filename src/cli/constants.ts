@@ -86,8 +86,7 @@ export const DOCTOR_HELP = `Usage: ${DOCTOR_USAGE_LINE}
 
 Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command listing of art agents is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).`;
 
-/** The only flags a word with no arguments takes, such as `doctor` and `agents`. */
-export const PLAIN_WORD_FLAGS = {
+export const DOCTOR_FLAGS = {
     json: '--json',
     help: '--help',
     helpShort: '-h',
@@ -116,22 +115,11 @@ export const SKILL_SHADOW_WARNING =
 export const SKILL_OVERWRITE_HINT_PREFIX = 'Pass --yes to overwrite';
 export const SKILL_WRITE_HINT = 'Give --write the path of a file, in a folder that can be created.';
 
-/** `agents` writes the list of commands into AGENTS.md, so an agent calls the right one first. */
-export const AGENTS_WORD = 'agents';
-export const AGENTS_USAGE_LINE = `${AGENTS_WORD} [--quiet] [--json]`;
-export const AGENTS_HELP = `Usage: ${AGENTS_USAGE_LINE}
-
-Writes the list of the commands of this project into AGENTS.md, between two markers, or brings it up to date: one line per command, or per topic in a large project. CLAUDE.md gets it too when it has the pointer of art init and does not import AGENTS.md. Edits inside the markers are replaced; everything else is left as it is.`;
-
-export const AGENTS_SHADOW_WARNING =
-    'This project has a command or topic called "agents", and the agents word of this binary hides it: it cannot be run through here. Rename it.';
 export const LISTING_REFRESH_FAILED_PREFIX = 'could not update the command listing in ';
-export const AGENTS_FILE_HINT = 'Check that it is a file you can read and write.';
-export const AGENTS_APPEARED_REASON = 'it appeared while art agents was running';
+export const LISTING_FILE_HINT = 'Check that it is a file you can read and write.';
+export const LISTING_APPEARED_REASON = 'it appeared while art doctor --fix was running';
 export const LISTING_WRITTEN_PREFIX = 'Wrote the command listing in ';
 export const LISTING_UPDATED_PREFIX = 'Updated the command listing in ';
-export const LISTING_CURRENT_PREFIX = 'The command listing in ';
-export const LISTING_CURRENT_SUFFIX = ' is up to date.';
 
 /** `history` shows what the audit trail recorded: the newest runs of project commands first. */
 export const HISTORY_WORD = 'history';
@@ -274,14 +262,6 @@ export const BUILTINS: readonly Builtin[] = [
             }
         },
         examples: [SKILL_WORD, `${SKILL_WORD} --write .claude/skills/art/SKILL.md`]
-    },
-    {
-        id: AGENTS_WORD,
-        usage: AGENTS_USAGE_LINE,
-        description: 'Write the list of commands into AGENTS.md',
-        args: [],
-        flags: {},
-        examples: [AGENTS_WORD]
     },
     {
         id: DOCTOR_WORD,

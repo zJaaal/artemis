@@ -2,10 +2,16 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { LISTING_ACTION, LISTING_END, LISTING_START_LINE, NEW_AGENTS_TITLE } from '../constants.js';
-import type { TextFile } from '../models.js';
+import {
+    LISTING_ACTION,
+    LISTING_END,
+    LISTING_START_LINE,
+    NEW_AGENTS_TITLE,
+    PLACE_MODE
+} from '../constants.js';
+import type { FixMode, TextFile } from '../models.js';
 import { pointerText } from './agent-pointer.js';
-import { planAgents } from './agents.js';
+import { planFix } from './listing-fix.js';
 
 const dir = path.join(path.sep, 'work', 'app');
 const block = `${LISTING_START_LINE}\nnew\n${LISTING_END}`;
@@ -17,15 +23,18 @@ const file = (name: string, text: string, real = name): TextFile => ({
     text
 });
 
-const actions = (agents: TextFile | undefined, claude: TextFile | undefined) =>
-    planAgents({ dir, agents, claude }, block).map(({ path: at, action }) => [
-        path.basename(at),
-        action
-    ]);
+const fix = (
+    agents: TextFile | undefined,
+    claude: TextFile | undefined,
+    mode: FixMode = PLACE_MODE.APPEND
+) => planFix({ dir, agents, claude }, block, mode);
 
-describe('planAgents', () => {
+const actions = (agents: TextFile | undefined, claude: TextFile | undefined, mode?: FixMode) =>
+    fix(agents, claude, mode).map(({ path: at, action }) => [path.basename(at), action]);
+
+describe('planFix', () => {
     test('creates a missing AGENTS.md with the title and the block', () => {
-        expect(planAgents({ dir, agents: undefined, claude: undefined }, block)).toEqual([
+        expect(fix(undefined, undefined)).toEqual([
             {
                 path: path.join(dir, 'AGENTS.md'),
                 action: LISTING_ACTION.WRITE,
@@ -37,7 +46,7 @@ describe('planAgents', () => {
     test('updates a block that differs', () => {
         const agents = file('AGENTS.md', `${LISTING_START_LINE}\nold\n${LISTING_END}\n`);
 
-        expect(planAgents({ dir, agents, claude: undefined }, block)).toEqual([
+        expect(fix(agents, undefined)).toEqual([
             { path: agents.path, action: LISTING_ACTION.UPDATE, text: `${block}\n` }
         ]);
     });
@@ -45,7 +54,7 @@ describe('planAgents', () => {
     test('leaves a current block with no text to write', () => {
         const agents = file('AGENTS.md', `${block}\n`);
 
-        expect(planAgents({ dir, agents, claude: undefined }, block)).toEqual([
+        expect(fix(agents, undefined)).toEqual([
             { path: agents.path, action: LISTING_ACTION.CURRENT }
         ]);
     });
@@ -53,7 +62,7 @@ describe('planAgents', () => {
     test('reports a broken block', () => {
         const agents = file('AGENTS.md', `${LISTING_START_LINE}\n`);
 
-        expect(planAgents({ dir, agents, claude: undefined }, block)).toEqual([
+        expect(fix(agents, undefined)).toEqual([
             { path: agents.path, action: LISTING_ACTION.BROKEN }
         ]);
     });
@@ -90,6 +99,16 @@ describe('planAgents', () => {
         expect(actions(undefined, claude)).toEqual([
             ['AGENTS.md', LISTING_ACTION.WRITE],
             ['CLAUDE.md', LISTING_ACTION.SKIP]
+        ]);
+    });
+
+    test('PLACE with no AGENTS.md creates nothing', () => {
+        expect(fix(undefined, undefined, PLACE_MODE.PLACE)).toEqual([]);
+    });
+
+    test('PLACE skips an AGENTS.md with no pointer and no block', () => {
+        expect(actions(file('AGENTS.md', '# A\n'), undefined, PLACE_MODE.PLACE)).toEqual([
+            ['AGENTS.md', LISTING_ACTION.SKIP]
         ]);
     });
 });

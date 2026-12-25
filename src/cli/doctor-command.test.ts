@@ -8,7 +8,8 @@ import {
     HEALTH_PREVIEW_RUNS,
     DOCTOR_STATUS,
     DOCTOR_CHECK,
-    LISTING_START_LINE
+    LISTING_START_LINE,
+    LISTING_END
 } from '../constants.js';
 import type { DoctorCheck } from '../models.js';
 import { RUN_MS } from '../test/constants.js';
@@ -505,7 +506,9 @@ describe('art doctor: the listing check', () => {
     const listedProject = async (): Promise<string> => {
         const root = newProject();
 
-        await art(['agents'], root);
+        fs.writeFileSync(path.join(root, 'AGENTS.md'), `${LISTING_START_LINE}\n${LISTING_END}\n`);
+
+        await art(['new', 'listed', '--description', 'x'], root);
 
         return root;
     };

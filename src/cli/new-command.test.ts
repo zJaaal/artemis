@@ -3,7 +3,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { EXIT_CODE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
+import {
+    EXIT_CODE,
+    DOCTOR_STATUS,
+    DOCTOR_CHECK,
+    LISTING_END,
+    LISTING_START_LINE
+} from '../constants.js';
 import { READ_ONLY_MODE, ROOT_UID } from '../test/constants.js';
 import type { Envelope } from '../test/models.js';
 import { withMode } from '../test/permissions.js';
@@ -12,6 +18,8 @@ import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
 import { NEW_USAGE_LINE, TYPE_WARNING } from './constants.js';
 import { cli } from './index.js';
+
+const EMPTY_BLOCK = `${LISTING_START_LINE}\n${LISTING_END}\n`;
 
 const folders = createTempFolders();
 const isRoot = process.getuid?.() === ROOT_UID;
@@ -457,7 +465,7 @@ describe('art new: the command listing', () => {
     const listedProject = async (): Promise<string> => {
         const root = newProject();
 
-        await art(['agents'], root);
+        fs.writeFileSync(agentsFile(root), EMPTY_BLOCK);
 
         return root;
     };

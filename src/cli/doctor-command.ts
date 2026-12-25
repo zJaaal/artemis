@@ -20,7 +20,7 @@ import {
 } from '../edges/files.js';
 import { shadowKind } from './shadow.js';
 import { findLocalCopy, readRunningPackage } from '../edges/package-info.js';
-import { CommandError } from '../errors/errors.js';
+import { CommandError, UsageError } from '../errors/errors.js';
 import { isValidDocName } from '../kits/store/names.js';
 import { inspectDocument } from '../kits/store/raw.js';
 import type {
@@ -28,6 +28,7 @@ import type {
     DoctorCommandFn,
     DoctorFacts,
     DoctorHistory,
+    DoctorWordsRead,
     HiddenWord,
     Project,
     ReadCommands,
@@ -38,6 +39,7 @@ import { resolveWorld } from '../run/world.js';
 import { canDestroy } from '../utils/can-destroy.js';
 import { messageOf } from '../utils/error-message.js';
 import {
+    DOCTOR_FLAGS,
     DOCTOR_HELP,
     DOCTOR_USAGE_LINE,
     DOCTOR_WORD,
@@ -50,9 +52,27 @@ import { doctorFailure, runDoctor } from './doctor.js';
 import { manifest } from '../help/help.js';
 import { readAgentFiles } from './listing-files.js';
 import { listingBlock, listingFileOf } from './listing.js';
-import { parsePlainWords } from './plain-words.js';
 import { findProject, resolveSettings, resolveStateDir } from './settings.js';
 import { wordHelp } from './word-help.js';
+
+const KNOWN_WORDS: readonly string[] = Object.values(DOCTOR_FLAGS);
+
+function readWords(words: readonly string[]): DoctorWordsRead {
+    const unexpected = words.find((word) => !KNOWN_WORDS.includes(word));
+
+    if (unexpected !== undefined) {
+        throw new UsageError(`${DOCTOR_WORD} takes no arguments, but got "${unexpected}"`, {
+            usage: DOCTOR_USAGE_LINE,
+            hint: `${DOCTOR_WORD} takes --quiet, --json and --help.`
+        });
+    }
+
+    return {
+        json: words.includes(DOCTOR_FLAGS.json),
+        help: words.includes(DOCTOR_FLAGS.help) || words.includes(DOCTOR_FLAGS.helpShort),
+        quiet: words.includes(DOCTOR_FLAGS.quiet)
+    };
+}
 
 /**
  * The commands folder as discovery sees it, and the command listing its commands give. A bad "artemis"
@@ -220,7 +240,7 @@ const checkLine = (check: DoctorCheck, style: Style): string => {
  * failing run keeps its checks in the `checks` key of the envelope.
  */
 export const doctorCommand: DoctorCommandFn = async (words, options, cwd) => {
-    const read = parsePlainWords(words, { word: DOCTOR_WORD, usage: DOCTOR_USAGE_LINE });
+    const read = readWords(words);
     const { io, style } = resolveWorld(options);
 
     if (read.help) {
