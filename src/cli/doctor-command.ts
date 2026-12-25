@@ -6,7 +6,8 @@ import {
     JSON_EXTENSION,
     NEWLINE,
     CLI_ROUTE,
-    HIDDEN_BY
+    HIDDEN_BY,
+    PLACE_MODE
 } from '../constants.js';
 import { parseAuditText } from '../audit/audit.js';
 import { now } from '../edges/clock.js';
@@ -27,6 +28,9 @@ import type {
     DoctorCheck,
     DoctorCommandFn,
     DoctorFacts,
+    DoctorGathered,
+    FixedListing,
+    ListingWrite,
     DoctorHistory,
     DoctorWordsRead,
     HiddenWord,
@@ -46,9 +50,12 @@ import {
     WORD_NAMES,
     DOCTOR_FIX_INDENT,
     DOCTOR_ID_WIDTH,
-    DOCTOR_STATUS_LABEL
+    DOCTOR_STATUS_LABEL,
+    LISTING_UPDATED_PREFIX,
+    LISTING_WRITTEN_PREFIX
 } from './constants.js';
-import { doctorFailure, runDoctor } from './doctor.js';
+import { doctorFailure, listingFailure, runDoctor } from './doctor.js';
+import { writeListing } from './listing-write.js';
 import { manifest } from '../help/help.js';
 import { readAgentFiles } from './listing-files.js';
 import { listingBlock, listingFileOf } from './listing.js';
@@ -63,14 +70,15 @@ function readWords(words: readonly string[]): DoctorWordsRead {
     if (unexpected !== undefined) {
         throw new UsageError(`${DOCTOR_WORD} takes no arguments, but got "${unexpected}"`, {
             usage: DOCTOR_USAGE_LINE,
-            hint: `${DOCTOR_WORD} takes --quiet, --json and --help.`
+            hint: `${DOCTOR_WORD} takes --fix, --quiet, --json and --help.`
         });
     }
 
     return {
         json: words.includes(DOCTOR_FLAGS.json),
         help: words.includes(DOCTOR_FLAGS.help) || words.includes(DOCTOR_FLAGS.helpShort),
-        quiet: words.includes(DOCTOR_FLAGS.quiet)
+        quiet: words.includes(DOCTOR_FLAGS.quiet),
+        fix: words.includes(DOCTOR_FLAGS.fix)
     };
 }
 
@@ -184,14 +192,24 @@ function readDoctorHistory(project: Project): DoctorHistory {
     }
 }
 
-/** Reads everything the checks need. A package.json that cannot be parsed is an error naming the file, as everywhere else. */
-async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFacts> {
+const nothingWritten = (): ListingWrite => ({ written: [], updated: [], failures: [] });
+
+/**
+ * Reads everything the checks need, after writing the command listing under `fix`. With no commands to
+ * build it from, nothing is written. A package.json that cannot be parsed is an error naming the file,
+ * as everywhere else.
+ */
+async function gatherFacts(
+    cwd: string,
+    clock: () => number,
+    fix: boolean
+): Promise<DoctorGathered> {
     const running = readRunningPackage();
     const project = findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
     const local = findLocalCopy(project?.root ?? cwd);
 
     if (project === undefined) {
-        return {
+        const facts = {
             running,
             local,
             project,
@@ -202,11 +220,18 @@ async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFact
             history: undefined,
             now: clock()
         };
+
+        return { facts, outcome: nothingWritten() };
     }
 
     const { commands, block } = await readCommands(project);
 
-    return {
+    const outcome =
+        fix && block !== undefined
+            ? writeListing(project.root, readAgentFiles(project.root), block, PLACE_MODE.APPEND)
+            : nothingWritten();
+
+    const facts = {
         running,
         local,
         project,
@@ -220,6 +245,8 @@ async function gatherFacts(cwd: string, clock: () => number): Promise<DoctorFact
         history: readDoctorHistory(project),
         now: clock()
     };
+
+    return { facts, outcome };
 }
 
 const checkLine = (check: DoctorCheck, style: Style): string => {
@@ -233,11 +260,17 @@ const checkLine = (check: DoctorCheck, style: Style): string => {
     return `${paint(DOCTOR_STATUS_LABEL[check.status])}  ${check.id.padEnd(DOCTOR_ID_WIDTH)} ${check.message}${fix}`;
 };
 
+const fixLines = ({ written, updated }: FixedListing): string[] => [
+    ...written.map((file) => `${LISTING_WRITTEN_PREFIX}${file}`),
+    ...updated.map((file) => `${LISTING_UPDATED_PREFIX}${file}`)
+];
+
 /**
- * `doctor [--quiet] [--json]`: checks the install and the project and gives a fix for each problem.
+ * `doctor [--fix] [--quiet] [--json]`: checks the install and the project and gives a fix for each problem.
  * Handled by the shipped binary itself, like `init` and `state`, so it works where there is no
  * project: the `project` check then fails. Exit 0 with warnings only, 1 when a check fails; a
- * failing run keeps its checks in the `checks` key of the envelope.
+ * failing run keeps its checks in the `checks` key of the envelope. `--fix` first writes or updates
+ * the command listing, and says what it did in `fixed`.
  */
 export const doctorCommand: DoctorCommandFn = async (words, options, cwd) => {
     const read = readWords(words);
@@ -249,24 +282,32 @@ export const doctorCommand: DoctorCommandFn = async (words, options, cwd) => {
         return EXIT_CODE.OK;
     }
 
-    const facts = await gatherFacts(cwd, options.audit?.now ?? now);
+    const { facts, outcome } = await gatherFacts(cwd, options.audit?.now ?? now, read.fix);
     const checks = runDoctor(facts);
-    const failure = doctorFailure(checks);
+    const failure = listingFailure(outcome.failures, checks) ?? doctorFailure(checks);
+    const fixed = read.fix ? { written: outcome.written, updated: outcome.updated } : undefined;
 
     if (read.json) {
         const envelope = failure
             ? failureEnvelope(DOCTOR_WORD, failure.error, {
                   hint: failure.hint,
-                  checks: failure.checks
+                  checks: failure.checks,
+                  fixed
               })
-            : successEnvelope(DOCTOR_WORD, { version: facts.running.version ?? null, checks });
+            : successEnvelope(DOCTOR_WORD, {
+                  version: facts.running.version ?? null,
+                  checks,
+                  ...(fixed ? { fixed } : {})
+              });
 
         io.stdout.write(`${envelope}\n`);
 
         return failure ? EXIT_CODE.FAILED : EXIT_CODE.OK;
     }
 
-    io.stdout.write(`${checks.map((check) => checkLine(check, style)).join('\n')}\n`);
+    const lines = [...fixLines(outcome), ...checks.map((check) => checkLine(check, style))];
+
+    io.stdout.write(`${lines.join('\n')}\n`);
 
     return failure
         ? reportError(new CommandError(failure.error, { hint: failure.hint }), {

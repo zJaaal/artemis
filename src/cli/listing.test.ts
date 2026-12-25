@@ -336,7 +336,7 @@ describe('listingCheck', () => {
         expect(listingCheck({ files, expected: block })).toEqual({
             status: DOCTOR_STATUS.WARN,
             message: 'The command listing in CLAUDE.md has no end marker.',
-            fix: `Put back the line ${LISTING_END} after it, or delete the block and run art agents.`
+            fix: `Put back the line ${LISTING_END} after it, or delete the block and run art doctor --fix.`
         });
     });
 

@@ -26,7 +26,8 @@ import type {
     STATE_PLAN,
     LISTING_KIND,
     LISTING_ACTION,
-    PLACE_MODE
+    PLACE_MODE,
+    FILE_ACCESS
 } from './constants.js';
 import type { LockOptions } from './kits/store/models.js';
 import type { CommandError, UsageError } from './errors/errors.js';
@@ -910,7 +911,7 @@ export type Bound = {
 export type RangeBody = { numbers: number[] };
 
 /** What the words after `doctor` ask for. */
-export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean };
+export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean; fix: boolean };
 
 export type ParseVersionFn = (text: string) => Version | undefined;
 export type CheckRangeFn = (version: string, range: string) => RangeVerdict;
@@ -1021,7 +1022,7 @@ export type RunDoctorFn = (facts: DoctorFacts) => DoctorCheck[];
 export type DoctorFailure = { error: string; hint: string | undefined; checks: DoctorCheck[] };
 export type DoctorFailureFn = (checks: readonly DoctorCheck[]) => DoctorFailure | undefined;
 
-/** `art doctor [--quiet] [--json]`. Returns the exit code. */
+/** `art doctor [--fix] [--quiet] [--json]`. Returns the exit code. */
 export type DoctorCommandFn = (
     words: string[],
     options: CliOptions,
@@ -1827,6 +1828,31 @@ export type RefreshListingFn = (
 /** `APPEND` for `doctor --fix`, `PLACE` for `art new`, which creates no file and appends nothing. */
 export type FixMode = typeof PLACE_MODE.APPEND | typeof PLACE_MODE.PLACE;
 
+export type FileAccess = (typeof FILE_ACCESS)[keyof typeof FILE_ACCESS];
+
+/** A file of the listing that could not be read or written, and why. */
+export type ListingFailure = { access: FileAccess; path: string; reason: string };
+
+/** The files whose block was placed (`written`) or changed (`updated`): the `fixed` key of `doctor --fix`. */
+export type FixedListing = { written: string[]; updated: string[] };
+
+export type ListingWrite = FixedListing & { failures: ListingFailure[] };
+
+export type WriteListingFn = (
+    root: string,
+    reads: readonly AgentFileRead[],
+    block: string,
+    mode: FixMode
+) => ListingWrite;
+
+export type ListingFailureFn = (
+    failures: readonly ListingFailure[],
+    checks: readonly DoctorCheck[]
+) => DoctorFailure | undefined;
+
+/** What `doctor` found, and what `--fix` did before it looked. */
+export type DoctorGathered = { facts: DoctorFacts; outcome: ListingWrite };
+
 export type PlanFixFn = (input: FixInput, block: string, mode: FixMode) => FixStep[];
 
 // ---------------------------------------------------------------------------------------------
@@ -1883,7 +1909,7 @@ export type PrintResultFn = (
     }
 ) => void;
 
-/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks` and `at` when there are any. */
+/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks`, `fixed` and `at` when there are any. */
 export type FailureEnvelopeFn = (
     command: string | null,
     error: string,
@@ -1893,6 +1919,7 @@ export type FailureEnvelopeFn = (
         tail?: readonly string[] | undefined;
         errorLines?: readonly string[] | undefined;
         checks?: readonly DoctorCheck[] | undefined;
+        fixed?: FixedListing | undefined;
         at?: string | undefined;
     }
 ) => string;

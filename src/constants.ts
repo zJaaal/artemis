@@ -557,8 +557,8 @@ export const LF_EOL = '\n';
 /** A marker counts at the start of a line only. The start marker is found by this prefix, so its text can change. */
 export const LISTING_START = '<!-- art:commands';
 export const LISTING_END = '<!-- /art:commands -->';
-/** The start line always says `npx art agents`: a published tool has no `agents` word. */
-export const LISTING_START_LINE = `${LISTING_START} (written by art: run \`npx art agents\` to update it, edits inside are replaced) -->`;
+/** The start line always says `art`: a published tool has no `new` or `doctor`. */
+export const LISTING_START_LINE = `${LISTING_START} (written by art: art new and art doctor --fix update it, edits inside are replaced) -->`;
 /** How the listing calls a binary. */
 export const LISTING_RUNNER = 'npx';
 /** The lead line, around the call of `help <command> --json`. */
@@ -568,6 +568,9 @@ export const CODE_SPAN = '`';
 /** Wraps a code span that holds a backtick; the spaces are stripped by Markdown. */
 export const CODE_SPAN_DOUBLE_OPEN = '`` ';
 export const CODE_SPAN_DOUBLE_CLOSE = ' ``';
+
+/** What could not be done to a file of the listing. */
+export const FILE_ACCESS = { READ: 'read', WRITE: 'write' } as const;
 
 /** What the search for the block found. */
 export const LISTING_KIND = { NONE: 'none', COMPLETE: 'complete', BROKEN: 'broken' } as const;

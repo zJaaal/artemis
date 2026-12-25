@@ -51,7 +51,7 @@ import {
     SENTENCE_JOINER
 } from './constants.js';
 
-// Pure: the block of commands `art agents` writes, where it goes in a file, and what `doctor` says of it.
+// Pure: the block of commands Artemis writes, where it goes in a file, and what `doctor` says of it.
 
 const isHidden = (id: string): boolean => BINARY_WORDS.includes(id.split(ID_SEPARATOR)[0] ?? '');
 
@@ -240,7 +240,7 @@ function problemOf(file: ListingFileFact, expected: string): ListingProblem | un
     if ('noEnd' in file) {
         return {
             message: `The command listing in ${name} has no end marker.`,
-            fix: `Put back the line ${LISTING_END} after it, or delete the block and run art agents.`
+            fix: `Put back the line ${LISTING_END} after it, or delete the block and run art doctor --fix.`
         };
     }
 
@@ -253,7 +253,7 @@ function problemOf(file: ListingFileFact, expected: string): ListingProblem | un
 }
 
 /** Sentences joined with "; ": each loses its full stop but the last, and one said twice is said once. */
-function joinSentences(sentences: readonly string[]): string {
+export function joinSentences(sentences: readonly string[]): string {
     const unique = [...new Set(sentences)];
 
     return unique
@@ -265,7 +265,7 @@ function joinSentences(sentences: readonly string[]): string {
         .join(SENTENCE_JOINER);
 }
 
-/** The `listing` check of `doctor`: the block of each file against the one `art agents` would write. */
+/** The `listing` check of `doctor`: the block of each file against the one `art doctor --fix` would write. */
 export const listingCheck: ListingCheckFn = ({ files, expected }) => {
     if (expected === undefined) {
         return { status: DOCTOR_STATUS.OK, message: LISTING_NOT_CHECKED };

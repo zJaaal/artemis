@@ -74,6 +74,7 @@ export const failureEnvelope: FailureEnvelopeFn = (command, error, keys = {}) =>
         ...(keys.tail ? { tail: keys.tail } : {}),
         ...(keys.errorLines ? { errorLines: keys.errorLines } : {}),
         ...(keys.checks ? { checks: keys.checks } : {}),
+        ...(keys.fixed ? { fixed: keys.fixed } : {}),
         ...(keys.at === undefined ? {} : { at: keys.at })
     });
 

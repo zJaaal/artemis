@@ -12,22 +12,27 @@ import {
     LISTING_END
 } from '../constants.js';
 import type { DoctorCheck } from '../models.js';
-import { RUN_MS } from '../test/constants.js';
+import { READ_ONLY_MODE, ROOT_UID, RUN_MS } from '../test/constants.js';
+import { withMode } from '../test/permissions.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
 import type { Envelope } from '../test/models.js';
 import {
     DOCTOR_FIX_INDENT,
+    LISTING_APPEARED_REASON,
+    LISTING_FILE_HINT,
     LISTING_NONE,
     LISTING_NOT_CHECKED,
     LISTING_OUTDATED_FIX,
     LISTING_UNREADABLE_FIX,
     LISTING_UP_TO_DATE
 } from './constants.js';
+import { pointerText } from './agent-pointer.js';
 import { cli } from './index.js';
 
 const folders = createTempFolders();
+const isRoot = process.getuid?.() === ROOT_UID;
 
 afterEach(() => folders.cleanUp());
 
@@ -603,5 +608,301 @@ describe('art doctor: the listing check', () => {
         addCommand(root);
 
         expect((await listingOf(deep))?.status).toBe(DOCTOR_STATUS.WARN);
+    });
+});
+
+describe('art doctor --fix', () => {
+    const agentsFile = (root: string): string => path.join(root, 'AGENTS.md');
+    const claudeFile = (root: string): string => path.join(root, 'CLAUDE.md');
+    const read = (file: string): string => fs.readFileSync(file, 'utf8');
+    const pointer = pointerText('art');
+    const HELLO_LINE = '- `npx art hello` Say hello from project';
+
+    const fixedOf = (out: string): unknown => {
+        const parsed = JSON.parse(out) as Envelope & {
+            fixed?: unknown;
+            result?: { fixed?: unknown };
+        };
+
+        return parsed.result?.fixed ?? parsed.fixed;
+    };
+
+    const addCommand = (root: string): void =>
+        writeCommand(path.join(root, 'commands'), 'added', commandSource('aliases: []'));
+
+    test('puts the block after the pointer', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(agentsFile(root), `${pointer}\n\n## More\n`);
+        await art(['doctor', '--fix'], root);
+
+        expect(read(agentsFile(root))).toMatch(
+            /new <words>[^\n]*\n\n<!-- art:commands[\s\S]*\n<!-- \/art:commands -->\n\n## More\n$/
+        );
+    });
+
+    test('creates a missing AGENTS.md', async () => {
+        const root = newProject();
+
+        await art(['doctor', '--fix'], root);
+
+        expect(read(agentsFile(root))).toContain(HELLO_LINE);
+    });
+
+    test('says what it wrote before the checks', async () => {
+        const root = newProject();
+        const { out } = await art(['doctor', '--fix'], root);
+
+        expect(out.startsWith(`Wrote the command listing in ${agentsFile(root)}\nok`)).toBe(true);
+    });
+
+    test('a second run changes nothing and prints no fix line', async () => {
+        const root = newProject();
+
+        await art(['doctor', '--fix'], root);
+
+        const before = read(agentsFile(root));
+        const { out } = await art(['doctor', '--fix'], root);
+
+        expect([out.startsWith('ok'), read(agentsFile(root))]).toEqual([true, before]);
+    });
+
+    test('updates the block after a command file is added by hand', async () => {
+        const root = newProject();
+
+        await art(['doctor', '--fix'], root);
+        addCommand(root);
+
+        const { out } = await art(['doctor', '--fix'], root);
+
+        expect([out, read(agentsFile(root))]).toEqual([
+            expect.stringContaining(`Updated the command listing in ${agentsFile(root)}`),
+            expect.stringContaining('`npx art added`')
+        ]);
+    });
+
+    test('runs from a subfolder, on the files of the root', async () => {
+        const root = newProject();
+        const deep = path.join(root, 'src');
+
+        fs.mkdirSync(deep);
+        await art(['doctor', '--fix'], deep);
+
+        expect([fs.existsSync(agentsFile(root)), fs.existsSync(agentsFile(deep))]).toEqual([
+            true,
+            false
+        ]);
+    });
+
+    test('leaves a broken command file out, and the commands check lists it', async () => {
+        const root = newProject();
+
+        writeCommand(path.join(root, 'commands'), 'bad', 'export default (');
+
+        const { out, err } = await art(['doctor', '--fix', '--json'], root);
+        const commands = checksOf(out).find((check) => check.id === DOCTOR_CHECK.COMMANDS);
+
+        expect([read(agentsFile(root)).includes('npx art bad'), commands?.message, err]).toEqual([
+            false,
+            expect.stringContaining('bad.js'),
+            ''
+        ]);
+    });
+
+    test('--json has fixed with written and updated', async () => {
+        const root = newProject();
+
+        expect(fixedOf((await art(['doctor', '--fix', '--json'], root)).out)).toEqual({
+            written: [agentsFile(root)],
+            updated: []
+        });
+    });
+
+    test('--json without --fix has no fixed', async () => {
+        expect(fixedOf((await art(['doctor', '--json'], newProject())).out)).toBeUndefined();
+    });
+
+    test('puts the block in a lone CLAUDE.md with the pointer and creates no AGENTS.md', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(claudeFile(root), `${pointer}\n`);
+        await art(['doctor', '--fix'], root);
+
+        expect([
+            read(claudeFile(root)).includes(HELLO_LINE),
+            fs.existsSync(agentsFile(root))
+        ]).toEqual([true, false]);
+    });
+
+    test('leaves a broken block alone, and the check warns', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(agentsFile(root), `${LISTING_START_LINE}\n`);
+
+        const { out } = await art(['doctor', '--fix', '--json'], root);
+
+        expect([read(agentsFile(root)), statusOf(out, DOCTOR_CHECK.LISTING)]).toEqual([
+            `${LISTING_START_LINE}\n`,
+            DOCTOR_STATUS.WARN
+        ]);
+    });
+
+    test('the listing check after it is ok', async () => {
+        const { out } = await art(['doctor', '--fix', '--json'], newProject());
+
+        expect(statusOf(out, DOCTOR_CHECK.LISTING)).toBe(DOCTOR_STATUS.OK);
+    });
+
+    test.skipIf(isRoot)(
+        'a file it cannot write: the checks print, then Error and Hint, exit 1',
+        async () => {
+            const root = newProject();
+
+            fs.writeFileSync(agentsFile(root), '# A\n');
+
+            const run = await withMode(agentsFile(root), READ_ONLY_MODE, () =>
+                art(['doctor', '--fix'], root)
+            );
+
+            expect([run.code, run.out, run.err]).toEqual([
+                EXIT_CODE.FAILED,
+                expect.stringContaining(DOCTOR_CHECK.LISTING),
+                expect.stringMatching(
+                    /Error: Could not write .*AGENTS\.md: .*\n.*Check that it is a file you can read and write\./
+                )
+            ]);
+        }
+    );
+
+    test.skipIf(isRoot)(
+        'a file it cannot write, with --json: checks and fixed are in the envelope',
+        async () => {
+            const root = newProject();
+
+            fs.writeFileSync(agentsFile(root), '# A\n');
+            fs.writeFileSync(claudeFile(root), `${pointer}\n`);
+
+            const run = await withMode(agentsFile(root), READ_ONLY_MODE, () =>
+                art(['doctor', '--fix', '--json'], root)
+            );
+
+            expect([run.code, JSON.parse(run.out)]).toEqual([
+                EXIT_CODE.FAILED,
+                expect.objectContaining({
+                    error: expect.stringContaining(`Could not write ${agentsFile(root)}: `),
+                    hint: LISTING_FILE_HINT,
+                    checks: expect.any(Array),
+                    fixed: { written: [claudeFile(root)], updated: [] }
+                })
+            ]);
+        }
+    );
+
+    test('an AGENTS.md that cannot be read does not stop CLAUDE.md', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(agentsFile(root));
+        fs.writeFileSync(claudeFile(root), `${pointer}\n`);
+
+        const run = await art(['doctor', '--fix', '--json'], root);
+
+        expect(JSON.parse(run.out)).toMatchObject({
+            error: expect.stringContaining(`Could not read ${agentsFile(root)}: `),
+            fixed: { written: [claudeFile(root)], updated: [] }
+        });
+    });
+
+    test('an unreadable AGENTS.md gives one error', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(agentsFile(root));
+
+        const { out } = await art(['doctor', '--fix', '--json'], root);
+
+        expect((JSON.parse(out) as Envelope).error).not.toContain('Could not write');
+    });
+
+    test('with CLAUDE.md unreadable and no AGENTS.md, creates nothing and names CLAUDE.md', async () => {
+        const root = newProject();
+
+        fs.mkdirSync(claudeFile(root));
+
+        const run = await art(['doctor', '--fix', '--json'], root);
+
+        expect([fs.existsSync(agentsFile(root)), JSON.parse(run.out)]).toEqual([
+            false,
+            expect.objectContaining({
+                error: expect.stringContaining(`Could not read ${claudeFile(root)}: `),
+                fixed: { written: [], updated: [] }
+            })
+        ]);
+    });
+
+    // A link to nowhere reads as a missing file and refuses an exclusive create, as a file that
+    // appears between the two does
+    test('a new AGENTS.md that appears during the run exits 1', async () => {
+        const root = newProject();
+
+        fs.symlinkSync('nowhere.md', agentsFile(root));
+
+        const run = await art(['doctor', '--fix', '--json'], root);
+
+        expect([run.code, JSON.parse(run.out)]).toEqual([
+            EXIT_CODE.FAILED,
+            expect.objectContaining({
+                error: `Could not write ${agentsFile(root)}: ${LISTING_APPEARED_REASON}.`
+            })
+        ]);
+    });
+
+    test('a broken command file: the list is written, exit 1, fixed in the failure', async () => {
+        const root = newProject();
+
+        writeCommand(path.join(root, 'commands'), 'bad', 'export default (');
+
+        const run = await art(['doctor', '--fix', '--json'], root);
+
+        expect([run.code, fixedOf(run.out)]).toEqual([
+            EXIT_CODE.FAILED,
+            { written: [agentsFile(root)], updated: [] }
+        ]);
+    });
+
+    test.each([
+        { name: 'an argument', extra: ['somewhere'] },
+        { name: '--yes', extra: ['--yes'] },
+        { name: '--dry-run', extra: ['--dry-run'] }
+    ])('with $name is a usage error', async ({ extra }) => {
+        expect((await art(['doctor', '--fix', ...extra], newProject())).code).toBe(EXIT_CODE.USAGE);
+    });
+
+    test.each([
+        {
+            name: 'no project',
+            prepare: (): string => folders.make('artemis-doctor-')
+        },
+        {
+            name: 'no commands folder',
+            prepare: (): string => {
+                const root = newProject();
+
+                fs.rmSync(path.join(root, 'commands'), { recursive: true });
+
+                return root;
+            }
+        },
+        {
+            name: 'a bad "artemis" key',
+            prepare: (): string => newProject({ type: 'module', artemis: { commandsDir: 1 } })
+        }
+    ])('with $name writes nothing and exits 1', async ({ prepare }) => {
+        const root = prepare();
+        const run = await art(['doctor', '--fix', '--json'], root);
+
+        expect([run.code, fixedOf(run.out), fs.existsSync(agentsFile(root))]).toEqual([
+            EXIT_CODE.FAILED,
+            { written: [], updated: [] },
+            false
+        ]);
     });
 });

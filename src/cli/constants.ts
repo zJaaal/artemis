@@ -81,12 +81,15 @@ export const NO_STATE_YET = 'No state yet in';
 
 /** `doctor` checks the install and the project, and says how to fix each problem. */
 export const DOCTOR_WORD = 'doctor';
-export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--quiet] [--json]`;
+export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--fix] [--quiet] [--json]`;
 export const DOCTOR_HELP = `Usage: ${DOCTOR_USAGE_LINE}
 
-Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command listing of art agents is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).`;
+Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command listing of art agents is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).
+
+  --fix   first writes or updates the command list in AGENTS.md (and CLAUDE.md), and fixes nothing else`;
 
 export const DOCTOR_FLAGS = {
+    fix: '--fix',
     json: '--json',
     help: '--help',
     helpShort: '-h',
@@ -268,7 +271,9 @@ export const BUILTINS: readonly Builtin[] = [
         usage: DOCTOR_USAGE_LINE,
         description: 'Check the install and the project, and say how to fix each problem',
         args: [],
-        flags: {},
+        flags: {
+            fix: { type: FLAG_TYPE.BOOLEAN, description: 'Write or update the command list' }
+        },
         examples: [DOCTOR_WORD]
     },
     {
@@ -346,10 +351,10 @@ export const BINARY_WORDS: readonly string[] = [HELP_WORD, ...WORD_NAMES];
 
 /** The `listing` check of `doctor`, and what joins the sentences of more than one file. */
 export const LISTING_NOT_CHECKED = 'Not checked: the commands could not be read.';
-export const LISTING_NONE = 'No command listing.';
+export const LISTING_NONE = 'No command listing: art doctor --fix writes one.';
 export const LISTING_UP_TO_DATE = 'The command listing is up to date.';
 export const LISTING_UNREADABLE_FIX = 'Check that it is a file you can read.';
-export const LISTING_OUTDATED_FIX = 'Run art agents to update it.';
+export const LISTING_OUTDATED_FIX = 'Run art doctor --fix to update it.';
 export const SENTENCE_END = '.';
 export const SENTENCE_JOINER = '; ';
 
