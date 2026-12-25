@@ -313,9 +313,19 @@ export const ERROR_CODE = {
     NOT_A_DIRECTORY: 'ENOTDIR',
     PERMISSION_DENIED: 'EPERM',
     ACCESS_DENIED: 'EACCES',
+    BUSY: 'EBUSY',
     MODULE_NOT_FOUND: 'ERR_MODULE_NOT_FOUND',
     ABORTED: 'ABORT_ERR'
 } as const;
+
+/**
+ * How a read fails on Windows while another process is deleting the file: Windows keeps a deleted
+ * file in a "delete pending" state until the last handle closes, and opening it then says EPERM or
+ * EBUSY instead of ENOENT. So the read is tried again, briefly.
+ */
+export const BUSY_READ_RETRIES = 10;
+export const BUSY_READ_RETRY_MS = 20;
+export const BUSY_READ_CODES: readonly string[] = [ERROR_CODE.PERMISSION_DENIED, ERROR_CODE.BUSY];
 
 /** The errors that mean this user may not enter a folder. */
 export const NO_ACCESS_CODES: readonly string[] = [

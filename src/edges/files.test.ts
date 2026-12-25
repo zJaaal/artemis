@@ -7,6 +7,9 @@ import { afterEach, describe, expect, test } from 'vitest';
 import {
     ATOMIC_RENAME_RETRIES,
     ATOMIC_RENAME_RETRY_MS,
+    BUSY_READ_RETRIES,
+    BUSY_READ_RETRY_MS,
+    ERROR_CODE,
     FOLDER_PROBLEM,
     WINDOWS_PLATFORM
 } from '../constants.js';
@@ -28,6 +31,7 @@ import {
     listDirectory,
     makeDirectory,
     modifiedAt,
+    readTextWhenFree,
     pathExists,
     readManifest,
     readTextIfExists,
@@ -601,4 +605,49 @@ describe('folderProblem', () => {
             ).toBe(FOLDER_PROBLEM.NO_ACCESS);
         }
     );
+});
+
+/** A read that always fails with this code, recording each try and each pause. */
+const busyRead = (code: string) => {
+    const reads: string[] = [];
+    const pauses: number[] = [];
+
+    const edges = {
+        read: (file: string): string => {
+            reads.push(file);
+
+            throw Object.assign(new Error(`${code}: open, try ${reads.length}`), { code });
+        },
+        sleep: (ms: number) => {
+            pauses.push(ms);
+        }
+    };
+
+    return { edges, reads, pauses };
+};
+
+describe('readTextWhenFree', () => {
+    test('it gives up after BUSY_READ_RETRIES retries, and throws the last error', () => {
+        const { edges } = busyRead(ERROR_CODE.PERMISSION_DENIED);
+
+        expect(thrownBy(() => readTextWhenFree('a', edges))).toMatchObject({
+            message: `${ERROR_CODE.PERMISSION_DENIED}: open, try ${BUSY_READ_RETRIES + 1}`
+        });
+    });
+
+    test('it sleeps BUSY_READ_RETRY_MS between the tries', () => {
+        const { edges, pauses } = busyRead(ERROR_CODE.BUSY);
+
+        thrownBy(() => readTextWhenFree('a', edges));
+
+        expect(pauses).toEqual(Array(BUSY_READ_RETRIES).fill(BUSY_READ_RETRY_MS));
+    });
+
+    test('another error is thrown at once', () => {
+        const { edges, reads } = busyRead(ERROR_CODE.ACCESS_DENIED);
+
+        thrownBy(() => readTextWhenFree('a', edges));
+
+        expect(reads).toHaveLength(1);
+    });
 });

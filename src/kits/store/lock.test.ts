@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { ERROR_CODE } from '../../constants.js';
 import { CommandError } from '../../errors/errors.js';
 import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS } from '../../test/constants.js';
 import { createFakeLockEdges, FAKE_PID } from '../../test/lock-edges.js';
@@ -24,7 +25,10 @@ const COMPETITOR_PID = 5151;
 const PATIENT_TIMEOUT_MS = 2000;
 const AN_HOUR_MS = 3_600_000;
 
-afterEach(() => folders.cleanUp());
+afterEach(() => {
+    vi.restoreAllMocks();
+    folders.cleanUp();
+});
 
 const setUp = () => {
     const stateFile = path.join(folders.make('artemis-lock-'), 'state', 'worktrees.json');
@@ -43,6 +47,12 @@ const makeOld = (file: string, ageMs: number) => {
 
     fs.utimesSync(file, then, then);
 };
+
+/** Makes the next read of any file fail as the system would; later reads are real. */
+const failNextRead = (code: string) =>
+    vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
+        throw Object.assign(new Error(`${code}: open`), { code });
+    });
 
 const holderIsAlive = (pid: number) => pid === HOLDER_PID || pid === COMPETITOR_PID;
 const nobodyIsAlive = () => false;
@@ -304,6 +314,39 @@ describe('withLockSync: taking over a stale lock', () => {
         withLockSync(stateFile, () => undefined, quietEdges());
 
         expect(fs.existsSync(guard)).toBe(false);
+    });
+});
+
+describe('withLockSync: a lock that Windows is still deleting', () => {
+    test.each([ERROR_CODE.PERMISSION_DENIED, ERROR_CODE.BUSY])(
+        'a read of the lock that fails with %s is tried again, and then the lock is taken',
+        (code) => {
+            const { stateFile, lock } = setUp();
+
+            holdFile(lock, `${DEAD_PID} gone`);
+            failNextRead(code);
+
+            expect(withLockSync(stateFile, () => 'took over', quietEdges())).toBe('took over');
+        }
+    );
+
+    test('a read of the lock that fails with another error throws', () => {
+        const { stateFile, lock } = setUp();
+
+        holdFile(lock, `${DEAD_PID} gone`);
+        failNextRead(ERROR_CODE.ACCESS_DENIED);
+
+        expect(thrownBy(() => withLockSync(stateFile, () => 'never', quietEdges()))).toMatchObject({
+            code: ERROR_CODE.ACCESS_DENIED
+        });
+    });
+
+    test('the lock is still released when the first read to release it is busy', () => {
+        const { stateFile, lock } = setUp();
+
+        withLockSync(stateFile, () => failNextRead(ERROR_CODE.PERMISSION_DENIED), quietEdges());
+
+        expect(fs.existsSync(lock)).toBe(false);
     });
 });
 
