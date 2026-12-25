@@ -65,7 +65,7 @@ It is not for one-off scripts, it will not lower your token bill, and it is not 
 
 ## What to expect, and what not to
 
-- **It does not save tokens on its own.** An agent calling Artemis commands spends about what it spends calling well-written scripts. A command saves work against doing a multi-step job by hand every time, because the steps are worked out once. Finding commands costs tokens too, more as you add them (`--search` and topics keep it down).
+- **It saves tokens when agents call commands from the list in AGENTS.md.** In our runs of 10 agent tasks (Haiku 5.5 and Sonnet 5.5, 5 runs each, every run passing), agents spent 14–18% fewer tokens than with plain scripts, and 22–24% fewer than with Artemis 1.5, which had no list. Against scripts listed by hand in AGENTS.md it is about even (3% more tokens on Haiku, 8% fewer on Sonnet), but a hand-written list goes stale and nothing tells you. Without the list, calling Artemis commands costs about what calling well-written scripts costs, and finding commands costs tokens too. A command also saves work against doing a multi-step job by hand every time, because the steps are worked out once.
 - **The command list in AGENTS.md costs tokens in every session.** About 30 per command (650 for 21 commands, about 1,200 at 40); above 40 it lists topics, plus every command that is in no topic. It pays off when agents call commands. It is a loss in sessions that never do: delete the block, and only `art new` or `art doctor --fix` puts it back.
 - **Scripts can be just as safe, if every one of them follows the same rules.** Agents that are given those rules in writing mostly follow them; agents that are not mostly skip them. The difference Artemis makes is that the rules are built in and checked, instead of a paragraph each project has to carry and each agent has to follow.
 - **A confirmation stops accidents, not decisions.** An agent can pass `--yes` itself, and nothing in Artemis stops it from running a database client or `rm` directly. That is what [the permission settings](#keeping-agents-on-the-commands) are for.
@@ -173,21 +173,21 @@ Other agents have their own allow and deny lists; the idea is the same. Deny rul
 
 ## For agents
 
-Everything an agent needs to call a command and to write one is in [AGENTS.md](AGENTS.md). An agent that only calls commands starts from `art help --json --brief` (ids, descriptions and how to call each one, `destructive` and `dryRun` marked; `art help --search "<words>"` finds the best few for a goal), then `art help <command> --json` for the one it needs; `art help --agents` prints that contract, with a global or a local install. To write a command or set a project up, `art help --authoring`. The short version:
+Everything an agent needs to call a command and to write one is in [AGENTS.md](AGENTS.md), and a project's own AGENTS.md lists its commands, so an agent can call the right one first. Without that list, an agent that only calls commands starts from `art help --json --brief` (ids, descriptions and how to call each one, `destructive` and `dryRun` marked; `art help --search "<words>"` finds the best few for a goal), then `art help <command> --json` for the one it needs; `art help --agents` prints that contract, with a global or a local install. To write a command or set a project up, `art help --authoring`. The short version:
 
-- **Find, then call.** `help --json --brief`, then one command in full. Call with `--json` to get one object back, branch on the exit code, and read `hint` when `ok` is `false`.
+- **Call from the list.** The list of commands in AGENTS.md gives each command's usage line: call it directly. `art new` writes it, `art doctor --fix` updates it, and `art help` warns when it is out of date. Without the list, `help --json --brief` first, then one command in full. Call with `--json` to get one object back, branch on the exit code, and read `hint` when `ok` is `false`.
 - **Results have a shape.** A command can declare a JSON Schema for its `result`; `help <command> --json` shows it, and `run` is type-checked against it.
 - **Safety is data.** A `destructive` command needs `--yes` when nobody can answer, and fails before it runs otherwise. Where `dryRun` is marked, `--dry-run` shows the `plan` first.
 - **The next step is in the result.** When a result has `next`, those are the commands to run next.
 - **Quiet runs.** `--quiet` hides warnings and child output; `--log <file>` keeps everything in a file and names it in the envelope, and a failed child comes back with its `tail`. Under `--json` a child's output is not shown at all, only its `tail` on failure.
 - **A failed call says what is valid.** A usage error's `hint` is the command's usage and the global flags, and a failed child can come back with the `errorLines` its `errorPattern` matched. An unknown command suggests the commands that match the words typed (`art run tests` suggests `test`).
 - **`art history`** shows the recorded runs of your commands, who ran each one and the commands each one invoked. `ARTEMIS_ACTOR` names an agent (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
-- **`art skill`** writes a short `SKILL.md` from your commands, and **`art doctor`** says why a stale install runs and which commands keep failing.
+- **`art skill`** writes a short `SKILL.md` from your commands, and **`art doctor`** says why a stale install runs, which commands keep failing and whether the list of commands is current; `art doctor --fix` updates the list.
 
 ## Documentation
 
 - [Commands](https://github.com/zJaaal/artemis/blob/main/docs/commands.md): how files become commands, and `defineCommand` in full.
-- [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md): global flags, help, the JSON contract, exit codes, `art state`, `art history`, prompts, `art skill` and `art doctor`.
+- [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md): global flags, help, the JSON contract, exit codes, `art state`, `art history`, prompts, the list of commands in AGENTS.md, `art skill` and `art doctor`.
 - [Projects and settings](https://github.com/zJaaal/artemis/blob/main/docs/project.md): where `art` finds the project, the `artemis` settings, and shipping the CLI under your own name.
 - [`run(argv, options)`](https://github.com/zJaaal/artemis/blob/main/docs/run.md): full control of your own bin file, and testing your commands.
 - Kits, opt-in pieces imported from their own subpath: [Store](https://github.com/zJaaal/artemis/blob/main/docs/kits/store.md), [Worktrees](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md), [Terminal](https://github.com/zJaaal/artemis/blob/main/docs/kits/terminal.md).
