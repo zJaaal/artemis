@@ -1,6 +1,6 @@
 import { FILE_ACCESS, LISTING_ACTION } from '../constants.js';
 import { createExclusive, writeText } from '../edges/files.js';
-import type { ListingFailure, ListingWrite, WriteListingFn } from '../models.js';
+import type { ListingFailure, ListingWrite, ProblemWritingFn, WriteListingFn } from '../models.js';
 import { messageOf } from '../utils/error-message.js';
 import { LISTING_APPEARED_REASON } from './constants.js';
 import { agentFilePaths } from './listing-files.js';
@@ -9,7 +9,7 @@ import { planFix } from './listing-fix.js';
 // Wiring: writes what `planFix` decides, for `art new` and `art doctor --fix`. It never throws.
 
 /** Why the file could not be written, or undefined. A new one is created exclusively: never over another. */
-function problemWriting(file: string, text: string, isNew: boolean): string | undefined {
+const problemWriting: ProblemWritingFn = ({ file, text, isNew }) => {
     try {
         if (!isNew) {
             writeText(file, text);
@@ -21,13 +21,13 @@ function problemWriting(file: string, text: string, isNew: boolean): string | un
     } catch (error) {
         return messageOf(error);
     }
-}
+};
 
 /**
  * Places or refreshes the block in the files that were read. A file that could not be read is left
  * out and listed with the failures, as is one that cannot be written; the others are still written.
  */
-export const writeListing: WriteListingFn = (root, reads, block, mode) => {
+export const writeListing: WriteListingFn = ({ root, reads, block, mode }) => {
     const [agentsPath, claudePath] = agentFilePaths(root);
     const readable = new Map(reads.flatMap((read) => ('text' in read ? [[read.path, read]] : [])));
 
@@ -54,7 +54,7 @@ export const writeListing: WriteListingFn = (root, reads, block, mode) => {
             return;
         }
 
-        const reason = problemWriting(file, text, !readable.has(file));
+        const reason = problemWriting({ file, text, isNew: !readable.has(file) });
 
         if (reason !== undefined) {
             write.failures.push({ access: FILE_ACCESS.WRITE, path: file, reason });

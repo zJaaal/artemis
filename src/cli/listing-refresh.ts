@@ -44,7 +44,13 @@ export const refreshListing: RefreshListingFn = async (root, { bin, commandsDir 
     try {
         const registry = await discover(commandsDir);
         const block = listingBlock(manifest(bin, registry));
-        const { failures, ...written } = writeListing(root, reads, block, PLACE_MODE.PLACE);
+
+        const { failures, ...written } = writeListing({
+            root,
+            reads,
+            block,
+            mode: PLACE_MODE.PLACE
+        });
 
         const warnings = [
             ...registry.warnings,

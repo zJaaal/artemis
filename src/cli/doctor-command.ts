@@ -28,7 +28,7 @@ import type {
     DoctorCheck,
     DoctorCommandFn,
     DoctorFacts,
-    DoctorGathered,
+    GatherFactsFn,
     ListingWrite,
     DoctorHistory,
     DoctorWordsRead,
@@ -196,11 +196,7 @@ const nothingWritten = (): ListingWrite => ({ written: [], updated: [], failures
  * build it from, nothing is written. A package.json that cannot be parsed is an error naming the file,
  * as everywhere else.
  */
-async function gatherFacts(
-    cwd: string,
-    clock: () => number,
-    fix: boolean
-): Promise<DoctorGathered> {
+const gatherFacts: GatherFactsFn = async ({ cwd, clock, fix }) => {
     const running = readRunningPackage();
     const project = findProject(cwd, readManifest, isFolder, CLI_ROUTE.SHIPPED);
     const local = findLocalCopy(project?.root ?? cwd);
@@ -225,7 +221,12 @@ async function gatherFacts(
 
     const outcome =
         fix && block !== undefined
-            ? writeListing(project.root, readAgentFiles(project.root), block, PLACE_MODE.APPEND)
+            ? writeListing({
+                  root: project.root,
+                  reads: readAgentFiles(project.root),
+                  block,
+                  mode: PLACE_MODE.APPEND
+              })
             : nothingWritten();
 
     const facts = {
@@ -244,7 +245,7 @@ async function gatherFacts(
     };
 
     return { facts, outcome };
-}
+};
 
 const checkLine = (check: DoctorCheck, style: Style): string => {
     const paint = { ok: style.green, warn: style.yellow, fail: style.red }[check.status];
@@ -274,7 +275,12 @@ export const doctorCommand: DoctorCommandFn = async (words, options, cwd) => {
         return EXIT_CODE.OK;
     }
 
-    const { facts, outcome } = await gatherFacts(cwd, options.audit?.now ?? now, read.fix);
+    const { facts, outcome } = await gatherFacts({
+        cwd,
+        clock: options.audit?.now ?? now,
+        fix: read.fix
+    });
+
     const checks = runDoctor(facts);
     const failure = listingFailure(outcome.failures, checks) ?? doctorFailure(checks);
     const fixed = read.fix ? { written: outcome.written, updated: outcome.updated } : undefined;

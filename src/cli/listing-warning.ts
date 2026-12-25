@@ -12,22 +12,24 @@ import { listingBlock, listingFileOf, staleListings } from './listing.js';
  * when a command did not load, since the list may differ for that reason alone. A file that cannot
  * be read comes back as a fact with no text, so it is ignored: a warning must never make help fail.
  */
-export const staleWarning: StaleWarningFn = (project, bin, host) => (registry) => {
-    if (registry.warnings.length) {
-        return;
-    }
+export const staleWarning: StaleWarningFn =
+    ({ project, bin, host }) =>
+    (registry) => {
+        if (registry.warnings.length) {
+            return;
+        }
 
-    const files = readAgentFiles(project.root).flatMap((read) => listingFileOf(read) ?? []);
+        const files = readAgentFiles(project.root).flatMap((read) => listingFileOf(read) ?? []);
 
-    if (!files.length) {
-        return;
-    }
+        if (!files.length) {
+            return;
+        }
 
-    const stale = staleListings(files, listingBlock(manifest(bin, registry)));
+        const stale = staleListings(files, listingBlock(manifest(bin, registry)));
 
-    if (stale.length) {
-        resolveWorld(host).io.stderr.write(
-            `${LISTING_STALE_PREFIX}${stale.join(LISTING_STALE_JOINER)}${LISTING_STALE_SUFFIX}\n`
-        );
-    }
-};
+        if (stale.length) {
+            resolveWorld(host).io.stderr.write(
+                `${LISTING_STALE_PREFIX}${stale.join(LISTING_STALE_JOINER)}${LISTING_STALE_SUFFIX}\n`
+            );
+        }
+    };

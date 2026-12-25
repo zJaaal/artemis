@@ -238,7 +238,7 @@ export const launch: CliFn = async (options = {}) => {
         cwd,
         ...(route === CLI_ROUTE.SHIPPED ? { builtins: BUILTINS } : {}),
         ...(route === CLI_ROUTE.SHIPPED && !quietRequested(argv)
-            ? { onHelp: staleWarning(project, settings.bin, host) }
+            ? { onHelp: staleWarning({ project, bin: settings.bin, host }) }
             : {}),
         ...(auditFile === undefined ? {} : { auditFile }),
         ...(route === CLI_ROUTE.OWN && auditFile !== undefined

@@ -8,17 +8,17 @@ import {
     NEW_AGENTS_TITLE,
     PLACE_MODE
 } from '../constants.js';
-import type { FixStep, PlaceMode, PlanFixFn, TextFile } from '../models.js';
+import type { FixStep, ListingStepFn, PlanFixFn } from '../models.js';
 import { findListing, importsAgents, placeListing } from './listing.js';
 
 // Pure: what `art new` and `art doctor --fix` do to AGENTS.md and CLAUDE.md.
 
-function stepOf(file: TextFile, block: string, mode: PlaceMode): FixStep {
+const stepOf: ListingStepFn = ({ file, block, mode }) => {
     const { text, action } = placeListing(file.text, block, mode);
     const writes = action === LISTING_ACTION.WRITE || action === LISTING_ACTION.UPDATE;
 
     return { path: file.path, action, ...(writes ? { text } : {}) };
-}
+};
 
 /**
  * One step per file, AGENTS.md first. A file reached by two names (a link) is one step. CLAUDE.md
@@ -31,7 +31,11 @@ export const planFix: PlanFixFn = ({ dir, agents, claude }, block, mode) => {
 
     const claudeStep =
         own &&
-        stepOf(own, block, importsAgents(own.text) ? PLACE_MODE.REPLACE_ONLY : PLACE_MODE.PLACE);
+        stepOf({
+            file: own,
+            block,
+            mode: importsAgents(own.text) ? PLACE_MODE.REPLACE_ONLY : PLACE_MODE.PLACE
+        });
 
     const inClaude =
         (own !== undefined && findListing(own.text).kind !== LISTING_KIND.NONE) ||
@@ -44,7 +48,7 @@ export const planFix: PlanFixFn = ({ dir, agents, claude }, block, mode) => {
     };
 
     const missing = mode === PLACE_MODE.APPEND && !inClaude ? created : undefined;
-    const agentsStep = agents ? stepOf(agents, block, mode) : missing;
+    const agentsStep = agents ? stepOf({ file: agents, block, mode }) : missing;
 
     return [agentsStep, claudeStep].filter((step) => step !== undefined);
 };

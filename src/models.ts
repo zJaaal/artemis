@@ -1803,11 +1803,12 @@ export type StaleListingsFn = (files: readonly ListingFileFact[], block: string)
 /** What `run()` calls after it printed help describing commands: the shipped `art` checks the list. */
 export type OnHelp = (registry: Registry) => void;
 
-export type StaleWarningFn = (
-    project: Pick<Project, 'root'>,
-    bin: string,
-    host: HostOptions
-) => OnHelp;
+export type StaleWarningInput = {
+    project: Pick<Project, 'root'>;
+    bin: string;
+    host: HostOptions;
+};
+export type StaleWarningFn = (input: StaleWarningInput) => OnHelp;
 
 export type ListingCheckFn = (facts: ListingFacts) => Omit<DoctorCheck, 'id'>;
 
@@ -1854,12 +1855,21 @@ export type ListingWrite = FixedListing & { failures: ListingFailure[] };
 
 export type WrittenLinesFn = (files: FixedListing) => string[];
 
-export type WriteListingFn = (
-    root: string,
-    reads: readonly AgentFileRead[],
-    block: string,
-    mode: FixMode
-) => ListingWrite;
+export type WriteListingInput = {
+    root: string;
+    reads: readonly AgentFileRead[];
+    block: string;
+    mode: FixMode;
+};
+export type WriteListingFn = (input: WriteListingInput) => ListingWrite;
+
+/** A file to write; a new one is never written over another. */
+export type ProblemWritingInput = { file: string; text: string; isNew: boolean };
+export type ProblemWritingFn = (input: ProblemWritingInput) => string | undefined;
+
+/** One file of the listing, and what to do to its block. */
+export type ListingStepInput = { file: TextFile; block: string; mode: PlaceMode };
+export type ListingStepFn = (input: ListingStepInput) => FixStep;
 
 export type ListingFailureFn = (
     failures: readonly ListingFailure[],
@@ -1868,6 +1878,8 @@ export type ListingFailureFn = (
 
 /** What `doctor` found, and what `--fix` did before it looked. */
 export type DoctorGathered = { facts: DoctorFacts; outcome: ListingWrite };
+export type GatherFactsInput = { cwd: string; clock: () => number; fix: boolean };
+export type GatherFactsFn = (input: GatherFactsInput) => Promise<DoctorGathered>;
 
 export type PlanFixFn = (input: FixInput, block: string, mode: FixMode) => FixStep[];
 
