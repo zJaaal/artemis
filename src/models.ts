@@ -607,6 +607,16 @@ export type FolderProblem = (typeof FOLDER_PROBLEM)[keyof typeof FOLDER_PROBLEM]
 export type FolderProblemFn = (folder: string) => FolderProblem | undefined;
 export type MakeDirectoryFn = (dir: string) => void;
 export type ReadTextIfExistsFn = (file: string) => string | undefined;
+/** What reading a file that may be going away needs from the machine: the read and a pause. Injected so a test fakes them. */
+export type BusyReadEdges = {
+    read: ReadTextIfExistsFn;
+    sleep: SleepSyncFn;
+};
+/** As `ReadTextIfExistsFn`, trying again while the file is busy. */
+export type ReadTextWhenFreeFn = (
+    file: string,
+    edges?: Partial<BusyReadEdges>
+) => string | undefined;
 /** Creates the file only if it does not exist yet; false means someone else has it. */
 export type CreateExclusiveFn = (file: string, text: string) => boolean;
 /** When a file was last written, in ms since the epoch, or undefined when it is not there. */
@@ -632,7 +642,7 @@ export type WriteAtomicFn = (file: string, text: string) => void;
 /** What renaming a file into place needs from the machine: the rename, a pause, and the platform. Injected so a test fakes them. */
 export type RenameEdges = {
     rename: (from: string, to: string) => void;
-    sleep: (ms: number) => void;
+    sleep: SleepSyncFn;
     platform: NodeJS.Platform;
 };
 

@@ -4,6 +4,10 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+### Fixed
+
+- On Windows, taking a store lock no longer fails with EPERM while another process releases it.
+
 ## 1.5.1 (2026-12-24)
 
 ### Changed
