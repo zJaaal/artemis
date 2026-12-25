@@ -164,6 +164,9 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
 - **Nothing to build from:** no project, a bad `artemis` key or a missing commands folder. `--fix` writes nothing (never an empty list over a good one), `fixed` has two empty arrays, and the checks report the problem with exit `1`, as today.
 - **A broken block** is left alone. The `listing` check reports it.
 - **A file it cannot read or write,** or a new AGENTS.md that `createExclusive` finds already there: it does not stop doctor. The other files are still fixed and every check still runs. Then doctor exits `1`, with the path and the reason in the error and the hint "Check that it is a file you can read and write.", in the failure envelope with its `checks` and `fixed`.
+  - **Which error wins:** the file error wins over "N checks failed". Its message is "Could not <read|write> <path>: <reason>.", and two failures are joined with "; ". The hint is the one above.
+  - **Text mode** prints the checks, then the usual Error and Hint lines.
+  - **The `listing` check is unaffected:** a file that could not be written is still reported as out of date.
 - **Text:** before the checks, one line per file it changed: `Wrote the command listing in <file>` or `Updated the command listing in <file>` (absolute paths). Nothing when it changed nothing.
 - **`--json`:** with `--fix`, the output gains `fixed: { written: string[], updated: string[] }` (absolute paths, each always present). It goes in the result on success, and next to `checks` in the failure envelope when a check fails (`failureEnvelope` takes the key; docs/cli.md lists `fixed` among the envelope keys, around lines 55 and 71). Without `--fix`, there is no `fixed`.
 - **Not destructive:** it changes nothing outside its own block, so it never asks. `--yes`, `--dry-run`, `--log` and any argument stay usage errors (exit `2`), as today.
