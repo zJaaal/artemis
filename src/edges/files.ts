@@ -6,6 +6,9 @@ import {
     ATOMIC_RENAME_RETRIES,
     ATOMIC_RENAME_RETRY_CODES,
     ATOMIC_RENAME_RETRY_MS,
+    BUSY_READ_CODES,
+    BUSY_READ_RETRIES,
+    BUSY_READ_RETRY_MS,
     ERROR_CODE,
     FOLDER_PROBLEM,
     NO_ACCESS_CODES,
@@ -35,6 +38,8 @@ import type {
     PathExistsFn,
     ReadManifestFn,
     ReadTextIfExistsFn,
+    ReadTextWhenFreeFn,
+    BusyReadEdges,
     RealPathFn,
     RemoveFileFn,
     RenameEdges,
@@ -159,6 +164,35 @@ export const readTextIfExists: ReadTextIfExistsFn = (file) => {
         }
 
         throw error;
+    }
+};
+
+const REAL_BUSY_READ_EDGES: BusyReadEdges = {
+    read: readTextIfExists,
+    sleep: sleepSync
+};
+
+/** Whether a failed read is the kind Windows reports while the file is being deleted. */
+const isBusyRead = (error: unknown): boolean => BUSY_READ_CODES.includes(codeOf(error) ?? '');
+
+/**
+ * `readTextIfExists` for a file another process may be deleting. Windows keeps a deleted file in a
+ * pending state until the last handle closes, so a busy read is tried again `BUSY_READ_RETRIES`
+ * times, `BUSY_READ_RETRY_MS` apart, and then the last error is thrown.
+ */
+export const readTextWhenFree: ReadTextWhenFreeFn = (file, edges) => {
+    const { read, sleep } = { ...REAL_BUSY_READ_EDGES, ...edges };
+
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return read(file);
+        } catch (error) {
+            if (attempt >= BUSY_READ_RETRIES || !isBusyRead(error)) {
+                throw error;
+            }
+
+            sleep(BUSY_READ_RETRY_MS);
+        }
     }
 };
 

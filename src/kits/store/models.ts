@@ -32,7 +32,7 @@ export type LockEdges = {
 export type LockAttempt = {
     lock: string;
     ownership: string;
-    edges: Pick<LockEdges, 'now' | 'isProcessAlive'>;
+    edges: Pick<LockEdges, 'now' | 'isProcessAlive' | 'pause'>;
 };
 
 export type LockStepKind = (typeof LOCK_STEP)[keyof typeof LOCK_STEP];

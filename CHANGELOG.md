@@ -4,7 +4,7 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
-## 1.6.0 (2026-12-24)
+## 1.6.0 (2026-12-25)
 
 ### Added
 
@@ -16,6 +16,10 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 - `art new` places and refreshes the list.
 - `art init` recognises its pointer by both of its phrases.
+
+### Fixed
+
+- On Windows, taking a store lock no longer fails with EPERM while another process releases it.
 
 ## 1.5.1 (2026-12-24)
 
