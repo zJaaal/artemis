@@ -8,13 +8,14 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ### Added
 
-- `art agents` writes the list of your commands into AGENTS.md (and CLAUDE.md), and keeps it current.
-- The `listing` check of `art doctor` says when that list is out of date or broken.
+- The list of commands in AGENTS.md: `art new` writes it and `art doctor --fix` writes or updates it.
+- The `listing` check of `art doctor`.
+- `art help` warns on stderr when the list is out of date.
 
 ### Changed
 
-- `art new` refreshes an existing command listing.
-- `agents` is a reserved word of the shipped `art`: see [Upgrading to 1.6](docs/upgrading.md#upgrading-to-16).
+- `art new` places and refreshes the list.
+- `art init` recognises its pointer by both of its phrases.
 
 ## 1.5.1 (2026-12-24)
 

@@ -552,7 +552,7 @@ export const POINTER_LEAD = "This project's commands run through";
 export const CRLF_EOL = '\r\n';
 export const LF_EOL = '\n';
 
-// The command listing `art agents` writes into AGENTS.md and CLAUDE.md.
+// The command listing `art new` and `art doctor --fix` write into AGENTS.md and CLAUDE.md.
 
 /** A marker counts at the start of a line only. The start marker is found by this prefix, so its text can change. */
 export const LISTING_START = '<!-- art:commands';

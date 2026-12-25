@@ -66,6 +66,7 @@ It is not for one-off scripts, it will not lower your token bill, and it is not 
 ## What to expect, and what not to
 
 - **It does not save tokens on its own.** An agent calling Artemis commands spends about what it spends calling well-written scripts. A command saves work against doing a multi-step job by hand every time, because the steps are worked out once. Finding commands costs tokens too, more as you add them (`--search` and topics keep it down).
+- **The command list in AGENTS.md costs tokens in every session.** About 30 per command (650 for 21 commands, about 1,200 at 40); above 40 it lists topics, plus every command that is in no topic. It pays off when agents call commands. It is a loss in sessions that never do: delete the block, and only `art new` or `art doctor --fix` puts it back.
 - **Scripts can be just as safe, if every one of them follows the same rules.** Agents that are given those rules in writing mostly follow them; agents that are not mostly skip them. The difference Artemis makes is that the rules are built in and checked, instead of a paragraph each project has to carry and each agent has to follow.
 - **A confirmation stops accidents, not decisions.** An agent can pass `--yes` itself, and nothing in Artemis stops it from running a database client or `rm` directly. That is what [the permission settings](#keeping-agents-on-the-commands) are for.
 - **Agents do not write commands unless asked.** The `SKILL.md` that `art skill` writes tells agents to turn a repeated job into a command; capable models sometimes act on it after doing the same job a few times, most do not. Ask for a command when you want one.
@@ -130,7 +131,7 @@ $ npx art hello --json
 $ npx art help
 ```
 
-`npx art new greet --description "Greet someone" --flag shout` writes the file of a command for you (a working stub, never over a file that exists). A command is one file in `commands/`, with arguments and flags that `help` and `help --json` describe:
+`npx art new greet --description "Greet someone" --flag shout` writes the file of a new command and adds it to the list of commands in AGENTS.md, so an agent calls the right one first (a working stub, never over a file that exists). A command is one file in `commands/`, with arguments and flags that `help` and `help --json` describe:
 
 ```js
 // commands/greet.js
@@ -151,9 +152,7 @@ export default defineCommand({
 });
 ```
 
-`npx art agents` writes the list of your commands into AGENTS.md, so an agent calls the right one first; `art new` keeps it current.
-
-A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `agents`, `doctor`, `history` and `new` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
+A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `doctor` and `history` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
 
 Where `art` looks for the project, its settings, and how to ship the same CLI under your own name: [Projects and settings](https://github.com/zJaaal/artemis/blob/main/docs/project.md).
 

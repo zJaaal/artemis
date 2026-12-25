@@ -4,11 +4,10 @@
 
 ## Upgrading to 1.6
 
-`1.6.0` reserves one more word (a minor release, not a major one: Artemis has no outside users yet):
+`1.6.0` puts the list of your commands into AGENTS.md:
 
-- **`agents` is a word of the shipped `art`.** `art agents` writes the list of your commands into AGENTS.md. A project command or topic called `agents` is hidden there, with `art doctor` reporting it: rename it. A published tool reserves nothing, so a tool's `agents` is still its own.
-
-**Nothing else to change.** A project that never runs `art agents` gets nothing new.
+- **`art new` now edits AGENTS.md** (its own block, and CLAUDE.md when the block belongs there), and loads your commands to build it.
+- **`art init` run again now adds its pointer** to a file whose owner reworded the pointer in their own words, since it recognises only its own text.
 
 ## Upgrading to 1.4
 

@@ -84,7 +84,7 @@ export const DOCTOR_WORD = 'doctor';
 export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--fix] [--quiet] [--json]`;
 export const DOCTOR_HELP = `Usage: ${DOCTOR_USAGE_LINE}
 
-Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command listing of art agents is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).
+Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command list in AGENTS.md is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).
 
   --fix   first writes or updates the command list in AGENTS.md (and CLAUDE.md), and fixes nothing else`;
 
