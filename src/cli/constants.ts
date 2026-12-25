@@ -1,4 +1,4 @@
-import { FLAG_TYPE, DOCTOR_STATUS, DOCTOR_CHECK } from '../constants.js';
+import { FLAG_TYPE, DOCTOR_STATUS, DOCTOR_CHECK, HELP_WORD } from '../constants.js';
 import type { Builtin } from '../models.js';
 
 /** A word the shipped `art` handles itself, like `help`: it makes a folder a project. */
@@ -81,12 +81,15 @@ export const NO_STATE_YET = 'No state yet in';
 
 /** `doctor` checks the install and the project, and says how to fix each problem. */
 export const DOCTOR_WORD = 'doctor';
-export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--quiet] [--json]`;
+export const DOCTOR_USAGE_LINE = `${DOCTOR_WORD} [--fix] [--quiet] [--json]`;
 export const DOCTOR_HELP = `Usage: ${DOCTOR_USAGE_LINE}
 
-Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).`;
+Checks the install and the project: which Artemis runs and which one the project wants, that the commands load, that no command hides a word of this binary, that the command list in AGENTS.md is up to date, and that the state documents can be read. Every problem comes with a fix. It exits 1 when a check fails (warnings do not).
+
+  --fix   first writes or updates the command list in AGENTS.md (and CLAUDE.md), and fixes nothing else`;
 
 export const DOCTOR_FLAGS = {
+    fix: '--fix',
     json: '--json',
     help: '--help',
     helpShort: '-h',
@@ -114,6 +117,16 @@ export const SKILL_SHADOW_WARNING =
     'This project has a command or topic called "skill", and the skill word of this binary hides it: it cannot be run through here. Rename it.';
 export const SKILL_OVERWRITE_HINT_PREFIX = 'Pass --yes to overwrite';
 export const SKILL_WRITE_HINT = 'Give --write the path of a file, in a folder that can be created.';
+
+/** The warning of `art help`, around the names of the files whose list is out of date. */
+export const LISTING_STALE_PREFIX = 'Warning: the command list in ';
+export const LISTING_STALE_SUFFIX = ' is out of date: run art doctor --fix.';
+export const LISTING_STALE_JOINER = ' and ';
+export const LISTING_REFRESH_FAILED_PREFIX = 'could not update the command listing in ';
+export const LISTING_FILE_HINT = 'Check that it is a file you can read and write.';
+export const LISTING_APPEARED_REASON = 'it appeared while art doctor --fix was running';
+export const LISTING_WRITTEN_PREFIX = 'Wrote the command listing in ';
+export const LISTING_UPDATED_PREFIX = 'Updated the command listing in ';
 
 /** `history` shows what the audit trail recorded: the newest runs of project commands first. */
 export const HISTORY_WORD = 'history';
@@ -171,7 +184,9 @@ Writes the file of a new command in the commands folder of the project: one word
   --arg <name>           a required argument (repeat for more)
   --flag <name>          a boolean flag (repeat for more)
   --destructive          writes "destructive: true"
-  --supports-dry-run     writes "dryRun: true" and a ctx.plan / ctx.dryRun block`;
+  --supports-dry-run     writes "dryRun: true" and a ctx.plan / ctx.dryRun block
+
+The command list in AGENTS.md is brought up to date, or written after the pointer of art init.`;
 
 export const NEW_FLAGS = {
     json: '--json',
@@ -260,7 +275,9 @@ export const BUILTINS: readonly Builtin[] = [
         usage: DOCTOR_USAGE_LINE,
         description: 'Check the install and the project, and say how to fix each problem',
         args: [],
-        flags: {},
+        flags: {
+            fix: { type: FLAG_TYPE.BOOLEAN, description: 'Write or update the command list' }
+        },
         examples: [DOCTOR_WORD]
     },
     {
@@ -333,6 +350,17 @@ export const USAGE_PREFIX = 'Usage: ';
 
 /** Every word the shipped binary handles itself: a project command or topic with one of these names is hidden. */
 export const WORD_NAMES: readonly string[] = BUILTINS.map((builtin) => builtin.id);
+/** The first words the binary keeps for itself: `help` and its own words. */
+export const BINARY_WORDS: readonly string[] = [HELP_WORD, ...WORD_NAMES];
+
+/** The `listing` check of `doctor`, and what joins the sentences of more than one file. */
+export const LISTING_NOT_CHECKED = 'Not checked: the commands could not be read.';
+export const LISTING_NONE = 'No command listing: art doctor --fix writes one.';
+export const LISTING_UP_TO_DATE = 'The command listing is up to date.';
+export const LISTING_UNREADABLE_FIX = 'Check that it is a file you can read.';
+export const LISTING_OUTDATED_FIX = 'Run art doctor --fix to update it.';
+export const SENTENCE_END = '.';
+export const SENTENCE_JOINER = '; ';
 
 /** How `doctor` lays out a check in text: the status label, the id padded to the longest, the fix under it. */
 export const DOCTOR_STATUS_LABEL = {

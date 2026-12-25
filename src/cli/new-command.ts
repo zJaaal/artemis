@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { COMMAND_EXTENSION, EXIT_CODE, NEXT_PREFIX, CLI_ROUTE } from '../constants.js';
+import { COMMAND_EXTENSION, EXIT_CODE, NEWLINE, NEXT_PREFIX, CLI_ROUTE } from '../constants.js';
 import { createExclusive, isFolder, makeDirectory, pathExists } from '../edges/files.js';
 import { CommandError } from '../errors/errors.js';
 import type { EarlierCommand, NewCommandFn, NewSpec } from '../models.js';
@@ -8,6 +8,8 @@ import { printResult } from '../run/report.js';
 import { resolveWorld } from '../run/world.js';
 import { messageOf } from '../utils/error-message.js';
 import { MODULE_TYPE, NEW_HELP, NEW_WORD, TYPE_WARNING } from './constants.js';
+import { refreshListing } from './listing-refresh.js';
+import { writtenLines } from './listing.js';
 import { checkNew, commandFile, parseNewWords, renderCommand } from './new.js';
 import { projectOrThrow } from './project.js';
 import { resolveSettings } from './settings.js';
@@ -86,7 +88,7 @@ function writeCommandFile(file: string, spec: NewSpec): void {
  * never over a file that exists. Handled by the shipped binary itself. The words are read and
  * checked first, so `--help` and a wrong command line are answered where there is no project too.
  */
-export const newCommand: NewCommandFn = (words, host, cwd) => {
+export const newCommand: NewCommandFn = async (words, host, cwd) => {
     const read = parseNewWords(words);
     const { io } = resolveWorld(host);
 
@@ -110,11 +112,18 @@ export const newCommand: NewCommandFn = (words, host, cwd) => {
         io.stderr.write(`Warning: ${TYPE_WARNING}\n`);
     }
 
+    const { warnings, ...listing } = await refreshListing(project.root, { bin, commandsDir });
+    const listed = [...listing.written, ...listing.updated];
+
+    if (!read.quiet) {
+        warnings.forEach((warning) => io.stderr.write(`Warning: ${warning}\n`));
+    }
+
     printResult(io, {
         json: read.json,
         command: NEW_WORD,
-        text: `Created ${file}`,
-        result: { id, file },
+        text: [`Created ${file}`, ...writtenLines(listing)].join(NEWLINE),
+        result: { id, file, ...(listed.length ? { listing: listed } : {}) },
         extras: { next: [next] }
     });
 

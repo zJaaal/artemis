@@ -124,10 +124,17 @@ describe('planPointer: AGENTS.md and CLAUDE.md', () => {
         expect(planPointer(base({ agents: file('AGENTS.md', `x\n${pointer}\n`) }))).toEqual([]);
     });
 
-    test('AGENTS.md that mentions help --json --brief in its own words is left alone', () => {
+    test('AGENTS.md that mentions help --json --brief in its own words gets the pointer', () => {
         expect(
             planPointer(base({ agents: file('AGENTS.md', 'run `mytool help --json --brief`\n') }))
-        ).toEqual([]);
+        ).toEqual([
+            {
+                kind: INIT_STEP.FILE,
+                mode: FILE_MODE.APPEND,
+                path: at('/work/AGENTS.md'),
+                text: `\n${pointer}\n`
+            }
+        ]);
     });
 
     test('CLAUDE.md without the import: the pointer is appended to it, and AGENTS.md is not created', () => {

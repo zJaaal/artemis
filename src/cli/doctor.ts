@@ -12,12 +12,14 @@ import type {
     DoctorCheck,
     DoctorFacts,
     DoctorFailureFn,
+    ListingFailureFn,
     HiddenWord,
     RunDoctorFn
 } from '../models.js';
-import { DOCTOR_SINGULAR_FAILED, MODULE_TYPE } from './constants.js';
+import { DOCTOR_SINGULAR_FAILED, LISTING_FILE_HINT, MODULE_TYPE } from './constants.js';
 import { healthChecks } from './health.js';
 import { installedCheck, rangeCheck, rangeOf } from './install-checks.js';
+import { joinSentences, listingCheck } from './listing.js';
 
 // Pure: every check of `art doctor` from what the edges read. A `warn` or a `fail` always has a `fix`.
 
@@ -184,6 +186,7 @@ export const runDoctor: RunDoctorFn = (facts) => {
         moduleCheck(facts),
         commandsCheck(facts),
         wordsCheck(facts),
+        ...(facts.listing ? [{ id: DOCTOR_CHECK.LISTING, ...listingCheck(facts.listing) }] : []),
         stateCheck(facts),
         ...(facts.history
             ? healthChecks({
@@ -208,4 +211,17 @@ export const doctorFailure: DoctorFailureFn = (checks) => {
         hint: failed[0]?.fix,
         checks: [...checks]
     };
+};
+
+/** What `doctor --fix` says when a file of the listing could not be read or written: it wins over failed checks. */
+export const listingFailure: ListingFailureFn = (failures, checks) => {
+    if (!failures.length) {
+        return undefined;
+    }
+
+    const sentences = failures.map(
+        ({ access, path: file, reason }) => `Could not ${access} ${file}: ${reason}.`
+    );
+
+    return { error: joinSentences(sentences), hint: LISTING_FILE_HINT, checks: [...checks] };
 };

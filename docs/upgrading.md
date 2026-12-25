@@ -2,6 +2,13 @@
 
 # Upgrading
 
+## Upgrading to 1.6
+
+`1.6.0` puts the list of your commands into AGENTS.md:
+
+- **`art new` now edits AGENTS.md** (its own block, and CLAUDE.md when the block belongs there), and loads your commands to build it.
+- **`art init` run again now adds its pointer** to a file whose owner reworded the pointer in their own words, since it recognises only its own text.
+
 ## Upgrading to 1.4
 
 `1.4.0` gives the field `result` a meaning (a minor release, not a major one: Artemis has no outside users yet):

@@ -18,6 +18,7 @@ const healthy = (): DoctorFacts => ({
     },
     commands: { dir: '/work/app/commands', exists: true, warnings: [] },
     hiddenWords: [],
+    listing: { files: [], expected: '' },
     state: { dir: '/work/app/state', exists: true, unreadable: [] },
     history: { present: false, entries: [] },
     now: NOW
@@ -37,6 +38,7 @@ describe('the public values of art doctor --json', () => {
             'module',
             'commands',
             'words',
+            'listing',
             'state',
             'history',
             'history-failing',
@@ -60,6 +62,7 @@ describe('runDoctor: a healthy project', () => {
             DOCTOR_CHECK.MODULE,
             DOCTOR_CHECK.COMMANDS,
             DOCTOR_CHECK.WORDS,
+            DOCTOR_CHECK.LISTING,
             DOCTOR_CHECK.STATE,
             DOCTOR_CHECK.HISTORY
         ]);
@@ -91,6 +94,7 @@ describe('runDoctor: with no project', () => {
         project: undefined,
         commands: undefined,
         hiddenWords: [],
+        listing: undefined,
         state: undefined,
         history: undefined,
         now: NOW

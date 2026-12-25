@@ -4,6 +4,19 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+## 1.6.0 (2026-12-25)
+
+### Added
+
+- The list of commands in AGENTS.md: `art new` writes it and `art doctor --fix` writes or updates it.
+- The `listing` check of `art doctor`.
+- `art help` warns on stderr when the list is out of date.
+
+### Changed
+
+- `art new` places and refreshes the list.
+- `art init` recognises its pointer by both of its phrases.
+
 ### Fixed
 
 - On Windows, taking a store lock no longer fails with EPERM while another process releases it.

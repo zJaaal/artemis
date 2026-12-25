@@ -36,6 +36,8 @@ Global flags may be typed before or after the command name: `art --json math add
 | `art help --agents`                  | the calling contract: the "Calling a command" section of the [AGENTS.md](../AGENTS.md) of the running copy |
 | `art help --authoring`               | how to write a command and set a project up: the other two sections of that AGENTS.md                      |
 
+On the shipped `art`, when the [command list](#the-command-list-in-agentsmd) in AGENTS.md or CLAUDE.md differs from what would be written now, `help` in any form, bare `art`, a topic and `--help` add one line on stderr: `Warning: the command list in AGENTS.md is out of date: run art doctor --fix.` (`--agents` and `--authoring` do not). `--quiet` hides it, it is never in the `--json` envelope, it never changes the exit code, and nothing is written. There is none when a command file does not load or an alias clashes.
+
 On the shipped `art`, `help` also lists the words the binary handles itself (`init`, `state`, `skill`, `doctor`, `history` and `new`) under **Built-in**, and `help --json` adds them as a top-level `builtins` array in the same shape as `commands`. `art help state` and `art help init` (with or without `--json`) describe them like a command, and a typo close to one suggests it. A tool published with its own bin file has no `builtins`, unless it turns auditing on (`"artemis": { "audit": true }`): then it has `builtins: ["history"]`, and the word.
 
 ### The JSON contract
@@ -52,7 +54,7 @@ With `--json`, every call prints **exactly one object** on stdout and nothing el
 
 `hint` is left out when there is none, and `command` is `null` when no command was resolved (for example an unknown command). Warnings go to stderr, so stdout stays parseable.
 
-More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log`, `tail`, `errorLines`, `checks`, `at`) and only when they apply:
+More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log`, `tail`, `errorLines`, `checks`, `fixed`, `at`) and only when they apply:
 
 ```jsonc
 // success: ctx.next collected a line, and --log was given
@@ -68,7 +70,7 @@ More keys come after those, always in this order (`dryRun`, `plan`, `next`, `log
   "hint": "Full log: /abs/build.log", "log": "/abs/build.log", "tail": ["[ERROR] Failed to execute goal ..."] }
 ```
 
-`dryRun` and `plan` are on every success under `--dry-run` (`plan` is `[]` when nothing was planned), `next` when `ctx.next` collected a line (under `--dry-run` too, never on failure), `log` whenever the `--log` file was opened, `tail` only on a failure that came from `ctx.exec` with output, and `errorLines` (right after `tail`) when that call had an `errorPattern` and some lines matched. A failing `art doctor` adds `checks`, and `at` is only on a bug (a plain error) with a frame in the commands folder: `commands/db/reset.js:12:5`. Under `--json` the output of a child is not printed: it is in `tail` and in the `--log` file.
+`dryRun` and `plan` are on every success under `--dry-run` (`plan` is `[]` when nothing was planned), `next` when `ctx.next` collected a line (under `--dry-run` too, never on failure), `log` whenever the `--log` file was opened, `tail` only on a failure that came from `ctx.exec` with output, and `errorLines` (right after `tail`) when that call had an `errorPattern` and some lines matched. A failing `art doctor` adds `checks` (and `fixed` with `--fix`), and `at` is only on a bug (a plain error) with a frame in the commands folder: `commands/db/reset.js:12:5`. Under `--json` the output of a child is not printed: it is in `tail` and in the `--log` file.
 
 A usage error on a command (an unknown flag, a missing or extra argument, a value outside the choices) has a `hint` that says what is valid: the command's `usage` and the global flags, `"db prune [target] [--older-than <value>] [--all]. Global: --help --json --yes --dry-run --quiet --log <file>"`. An error that has a hint of its own keeps it. An unknown command's hint suggests the name it is clearly a typo of (one edit away, or the only name that starts with what was typed). Otherwise it suggests the commands whose text matches the words typed, as `help --search` does, then the closest spelling, then ids that share a word. If nothing fits, it says how to list the commands.
 
@@ -343,6 +345,28 @@ Next: art db reset --help
 
 `art new <command words>... --description <text> [--arg <name>]... [--flag <name>]... [--destructive] [--supports-dry-run] [--json] [--quiet]` is a word of the shipped `art` that writes one command file, `<commandsDir>/<word 1>/.../<word n>.js`, creating the folders. Each word is lowercase letters, digits and dashes, and the first may not be a word of the binary (`help`, `init`, `state`, `skill`, `doctor`, `history`, `new`). `--arg <name>` adds a required argument and `--flag <name>` a boolean flag (repeat them; each is described `TODO: describe`); `--destructive` writes `destructive: true` and `--supports-dry-run` writes `dryRun: true` with a `ctx.plan` and `ctx.dryRun` block. The file is a working stub: it loads, `art <words> --help` works, and the body says where the work goes. It never overwrites anything: a file that exists, a topic folder of that name, or an earlier word that is already a command is exit `1` with nothing written. A wrong command line (a bad word, no `--description`, a reserved flag, `--yes`, `--dry-run`, `--log`) is exit `2`. Under `--json`: `{ "ok": true, "command": "new", "result": { "id": "db reset", "file": "..." }, "next": ["art db reset --help"] }`. A tool reserves nothing, so it has no `new`.
 
+`new` also adds the command to the [command list](#the-command-list-in-agentsmd): it updates the block of AGENTS.md and CLAUDE.md, or places one after the pointer of `art init`. It prints `Wrote the command listing in <file>` or `Updated the command listing in <file>` after the `Created` line and, under `--json`, adds `listing` (the absolute paths it changed) to the result. A list it cannot write is a warning, and `new` still exits `0`.
+
+### The command list in AGENTS.md
+
+The shipped `art` writes the list of your commands into AGENTS.md, so an agent calls the right one without asking `help` first. It is a marked block:
+
+```text
+<!-- art:commands (written by art: art new and art doctor --fix update it, edits inside are replaced) -->
+Every command is listed here: call the one you need directly, with `--json`, without `help --json --brief` first. `npx art help <command> --json` gives one command in full when its usage line is not enough.
+
+- `npx art db reset [--keep-uploads]` Drop the local database (destructive, --dry-run)
+- `npx art db status` Show applied and pending database migrations
+- `npx art test` Run the unit tests
+<!-- /art:commands -->
+```
+
+- **It costs tokens in every session:** about 30 per command (650 for 21 commands, about 1,200 at 40). Past 40 commands it lists the topics, with the number of commands in each, and the commands that are in no topic. It pays off when agents call commands. It is a loss in sessions that never do: delete the block, and only `art new` or `art doctor --fix` puts it back.
+- **Who writes it:** `art new` updates a block, or places one after the `## Commands` pointer of `art init`. `art doctor --fix` also appends it at the end of an AGENTS.md without a pointer, and creates a missing AGENTS.md. CLAUDE.md gets the block only when it has the pointer and does not import AGENTS.md; a project whose only agent file is such a CLAUDE.md gets no AGENTS.md. A file written by hand in the commands folder leaves the list stale until `art doctor --fix`.
+- **Only the block is replaced,** in the file's line endings. A block with no `<!-- /art:commands -->` line is left alone, and `art doctor` says so. The markers count at the start of a line only.
+- **Stale:** `art help` [warns](#getting-help), and `art doctor` reports it.
+- Commands hidden by a word of the binary are not listed. A tool published with `cli({ root })` has no list.
+
 ### `art skill` and `art doctor`
 
 `skill` and `doctor` are words of the shipped `art`, like `init` and `state`. They are not reserved for a tool published with `cli({ root })`.
@@ -351,8 +375,11 @@ Next: art db reset --help
 $ art skill                                   # print a short SKILL.md built from your commands
 $ art skill --write .claude/skills/art/SKILL.md   # write it (creating folders); asks before overwriting
 $ art doctor                                  # check the install and the project, with a fix for each problem
+$ art doctor --fix                            # write or update the command list first, then check
 ```
 
 `art skill` fills a fixed template from the manifest: frontmatter with the bin and the package description (always a quoted YAML string), how to find and call a command, a short "Writing a command" section that sends an agent to `help --authoring`, the destructive commands (with `--dry-run` where marked; the first 20, then "and N more") and up to ten examples. It has no usage line, argument or flag, and points at `help <command> --json` for those, so it never goes stale. It never overwrites a file without asking: in a terminal it asks, and otherwise it needs `--yes`.
 
-`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs, invoked ones included, all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.
+`art doctor` reports `version`, `range` (the range the project asks for against the version that runs), `installed` (the copy the project installs, found as Node resolves a package), `project`, `module`, `commands`, `words` (no command hides a word of the binary), `listing` (the command listing of AGENTS.md and CLAUDE.md matches the commands: a warning when it is out of date, has no end marker or cannot be read, and `art doctor --fix` updates it), `state` and `history`, each `ok`, `warn` or `fail`, with a `fix` for every one that is not ok. It exits `1` only when a check fails, and with no project it reports `version`, `installed` and `project` (which fails). The health of the commands comes from the audit trail and is only ever a warning: `history-failing` (a command whose last 3 real runs, invoked ones included, all failed), `history-previewed` (a destructive command with at least 3 dry runs and no real run) and `history-stale` (a command whose newest run is older than 60 days); a command that no longer exists is ignored, and with no audit file `history` says "no history yet". On every other run of the shipped `art`, one line on stderr says when the running version is not the one the project wants or installs (`--quiet` hides it, and it never enters the JSON envelope). Ranges understood: exact, `^` (with its 0.x meaning), `~`, `>=`, `>`, `<=`, `<`, `*`, `x`-ranges, partials and `||`; anything else (`workspace:`, `file:`, `link:`, a git URL, a tag, a space-joined range, a prerelease) is "not checked", never a warning.
+
+`art doctor [--fix] [--quiet] [--json]`. `--fix` writes or updates the [command list](#the-command-list-in-agentsmd) and nothing else, then runs every check. It prints `Wrote the command listing in <file>` or `Updated the command listing in <file>` for each file it changed; under `--json` the output has `fixed: { "written": [], "updated": [] }` (absolute paths), in the result on success and next to `checks` on a failure. A file it cannot read or write does not stop it: the other files are fixed and every check runs, and then it exits `1` with the path and the reason.

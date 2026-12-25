@@ -50,6 +50,7 @@ import { projectOrThrow } from './project.js';
 import { resolveAuditFile, resolveSettings } from './settings.js';
 import { pointsOutside } from '../utils/points-outside.js';
 import { flagWithoutCommand } from '../utils/flag-without-command.js';
+import { staleWarning } from './listing-warning.js';
 import { versionWarning } from './version-warning.js';
 
 /** What `root` stands for as a path, or a CommandError that says what to pass instead. */
@@ -236,6 +237,9 @@ export const launch: CliFn = async (options = {}) => {
         ...settings,
         cwd,
         ...(route === CLI_ROUTE.SHIPPED ? { builtins: BUILTINS } : {}),
+        ...(route === CLI_ROUTE.SHIPPED && !quietRequested(argv)
+            ? { onHelp: staleWarning({ project, bin: settings.bin, host }) }
+            : {}),
         ...(auditFile === undefined ? {} : { auditFile }),
         ...(route === CLI_ROUTE.OWN && auditFile !== undefined
             ? { builtins: HISTORY_BUILTINS }

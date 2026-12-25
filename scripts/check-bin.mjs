@@ -281,6 +281,23 @@ try {
 
     console.log('ok   art init makes a folder a project, and its sample runs at once');
 
+    // `art new` places the list in the AGENTS.md that init wrote, and doctor finds it up to date.
+    assert.equal(execute(art, ['new', 'greet', '--description', 'Greet'], fresh).code, 0);
+
+    const pointed = fs.readFileSync(path.join(fresh, 'AGENTS.md'), 'utf8');
+
+    assert.match(pointed, /^- `npx art greet` Greet$/m, 'the list names the new command');
+    assert.match(pointed, /^- `npx art hello \[name\]` /m, 'and the sample');
+
+    assert.equal(
+        json(execute(art, ['doctor', '--json'], fresh)).result.checks.find(
+            (check) => check.id === 'listing'
+        ).status,
+        'ok'
+    );
+
+    console.log('ok   art new writes the list of commands, and doctor finds it up to date');
+
     // init takes no arguments: it is a fixed word of the binary, not a command.
     const withArgument = execute(art, ['init', 'somewhere', '--json'], fresh);
 

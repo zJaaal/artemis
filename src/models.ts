@@ -23,7 +23,11 @@ import type {
     HIDDEN_BY,
     INIT_STEP,
     FILE_MODE,
-    STATE_PLAN
+    STATE_PLAN,
+    LISTING_KIND,
+    LISTING_ACTION,
+    PLACE_MODE,
+    FILE_ACCESS
 } from './constants.js';
 import type { LockOptions } from './kits/store/models.js';
 import type { CommandError, UsageError } from './errors/errors.js';
@@ -917,7 +921,7 @@ export type Bound = {
 export type RangeBody = { numbers: number[] };
 
 /** What the words after `doctor` ask for. */
-export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean };
+export type DoctorWordsRead = { json: boolean; help: boolean; quiet: boolean; fix: boolean };
 
 export type ParseVersionFn = (text: string) => Version | undefined;
 export type CheckRangeFn = (version: string, range: string) => RangeVerdict;
@@ -986,6 +990,8 @@ export type DoctorFacts = {
         | undefined;
     /** The built-in words a project command, topic or alias hides, and what hides each. */
     hiddenWords: readonly HiddenWord[];
+    /** The command listing of AGENTS.md and CLAUDE.md, when there is a project. */
+    listing: ListingFacts | undefined;
     /** The audit trail, when there is a project: what it holds, or why it cannot be read. */
     history: DoctorHistory | undefined;
     /** The clock, in milliseconds, for "not run for 60 days". */
@@ -1000,6 +1006,9 @@ export type DoctorFacts = {
           }
         | undefined;
 };
+
+/** What discovery found, and the command listing those commands give; `block` is undefined when they could not be read. */
+export type ReadCommands = { commands: DoctorFacts['commands']; block: string | undefined };
 
 /** The audit trail as the doctor reads it: absent, unreadable (`problem`), or the lines it holds in file order. */
 export type DoctorHistory = {
@@ -1023,7 +1032,7 @@ export type RunDoctorFn = (facts: DoctorFacts) => DoctorCheck[];
 export type DoctorFailure = { error: string; hint: string | undefined; checks: DoctorCheck[] };
 export type DoctorFailureFn = (checks: readonly DoctorCheck[]) => DoctorFailure | undefined;
 
-/** `art doctor [--quiet] [--json]`. Returns the exit code. */
+/** `art doctor [--fix] [--quiet] [--json]`. Returns the exit code. */
 export type DoctorCommandFn = (
     words: string[],
     options: CliOptions,
@@ -1307,6 +1316,8 @@ export type RunOptions = {
     cwd?: string | undefined;
     /** The absolute path of the audit trail. Without it `run()` records nothing; the shipped `art` passes it. */
     auditFile?: string | undefined;
+    /** Called after help describing commands was printed with exit 0. The shipped `art` passes it. */
+    onHelp?: OnHelp | undefined;
     /** The audit trail's edges, for a test: the append and the clock. */
     audit?: Partial<AuditEdges> | undefined;
 };
@@ -1530,6 +1541,7 @@ export type Session = World & {
     scope: RunScope;
     /** Without an audit file there is none. */
     recorder: Recorder | undefined;
+    onHelp: OnHelp | undefined;
 };
 
 /** What help prints as text, and what it prints under --json. */
@@ -1708,6 +1720,7 @@ export type PointerInput = {
 };
 
 export type PointerText = (bin: string) => string;
+
 export type AppendedTextFn = (existing: string, addition: string) => string;
 export type PlanPointerFn = (input: PointerInput) => InitStep[];
 export type GitignoreLineFn = (dir: string, stateDir: string) => string | undefined;
@@ -1763,6 +1776,124 @@ export type WordHelpFn = (word: {
 export type InitCommandFn = (words: string[], options: CliOptions, cwd: string) => number;
 
 // ---------------------------------------------------------------------------------------------
+// The command listing in AGENTS.md
+// ---------------------------------------------------------------------------------------------
+
+export type ListingAction = (typeof LISTING_ACTION)[keyof typeof LISTING_ACTION];
+export type PlaceMode = (typeof PLACE_MODE)[keyof typeof PLACE_MODE];
+
+/** The block of a file: none, complete (from `start` to `end` of the text) or without an end marker. */
+export type ListingFound =
+    | { kind: typeof LISTING_KIND.NONE }
+    | { kind: typeof LISTING_KIND.COMPLETE; start: number; end: number; text: string }
+    | { kind: typeof LISTING_KIND.BROKEN };
+
+export type PlacedListing = { text: string; action: ListingAction };
+
+export type VisibleManifestFn = (everything: Manifest) => Manifest;
+export type FindListingFn = (text: string) => ListingFound;
+export type CommandListingFn = (listing: BriefListing) => string;
+export type ListingBlockFn = (everything: Manifest) => string;
+export type PlaceListingFn = (text: string, block: string, mode: PlaceMode) => PlacedListing;
+
+/** A file with a block, or one that cannot be read, as `doctor` found it. */
+export type ListingFileFact =
+    | { path: string; text: string }
+    | { path: string; noEnd: true }
+    | { path: string; problem: string };
+
+/** What the `listing` check of `doctor` decides from; `expected` is undefined when the commands could not be read. */
+export type ListingFacts = { files: readonly ListingFileFact[]; expected: string | undefined };
+
+/** What `doctor` says of one file with a problem, and how to fix it. */
+export type ListingProblem = { message: string; fix: string };
+
+export type StaleListingsFn = (files: readonly ListingFileFact[], block: string) => string[];
+
+/** What `run()` calls after it printed help describing commands: the shipped `art` checks the list. */
+export type OnHelp = (registry: Registry) => void;
+
+export type StaleWarningInput = {
+    project: Pick<Project, 'root'>;
+    bin: string;
+    host: HostOptions;
+};
+export type StaleWarningFn = (input: StaleWarningInput) => OnHelp;
+
+export type ListingCheckFn = (facts: ListingFacts) => Omit<DoctorCheck, 'id'>;
+
+/** The files the listing lives in; a missing one is undefined. `dir` is where a missing AGENTS.md goes. */
+export type FixInput = {
+    dir: string;
+    agents: TextFile | undefined;
+    claude: TextFile | undefined;
+};
+
+/** What happens to one file; `text` is there for a file to write. */
+export type FixStep = { path: string; action: ListingAction; text?: string };
+
+export type AgentFilePathsFn = (root: string) => [agents: string, claude: string];
+export type ReadAgentFileFn = (file: string) => TextFile | undefined;
+
+/** A file the listing may live in, as read from disk: its content, or why it could not be read. */
+export type AgentFileRead = { path: string; real: string } & (
+    { text: string } | { problem: string }
+);
+
+export type ReadAgentFilesFn = (root: string) => AgentFileRead[];
+export type ListingFileOfFn = (read: AgentFileRead) => ListingFileFact | undefined;
+
+/** What `art new` did to the listing: the files it wrote, and what to warn about. */
+export type ListingRefresh = FixedListing & { warnings: string[] };
+export type RefreshListingFn = (
+    root: string,
+    settings: Pick<CliSettings, 'bin' | 'commandsDir'>
+) => Promise<ListingRefresh>;
+
+/** `APPEND` for `doctor --fix`, `PLACE` for `art new`, which creates no file and appends nothing. */
+export type FixMode = typeof PLACE_MODE.APPEND | typeof PLACE_MODE.PLACE;
+
+export type FileAccess = (typeof FILE_ACCESS)[keyof typeof FILE_ACCESS];
+
+/** A file of the listing that could not be read or written, and why. */
+export type ListingFailure = { access: FileAccess; path: string; reason: string };
+
+/** The files whose block was placed (`written`) or changed (`updated`): the `fixed` key of `doctor --fix`. */
+export type FixedListing = { written: string[]; updated: string[] };
+
+export type ListingWrite = FixedListing & { failures: ListingFailure[] };
+
+export type WrittenLinesFn = (files: FixedListing) => string[];
+
+export type WriteListingInput = {
+    root: string;
+    reads: readonly AgentFileRead[];
+    block: string;
+    mode: FixMode;
+};
+export type WriteListingFn = (input: WriteListingInput) => ListingWrite;
+
+/** A file to write; a new one is never written over another. */
+export type ProblemWritingInput = { file: string; text: string; isNew: boolean };
+export type ProblemWritingFn = (input: ProblemWritingInput) => string | undefined;
+
+/** One file of the listing, and what to do to its block. */
+export type ListingStepInput = { file: TextFile; block: string; mode: PlaceMode };
+export type ListingStepFn = (input: ListingStepInput) => FixStep;
+
+export type ListingFailureFn = (
+    failures: readonly ListingFailure[],
+    checks: readonly DoctorCheck[]
+) => DoctorFailure | undefined;
+
+/** What `doctor` found, and what `--fix` did before it looked. */
+export type DoctorGathered = { facts: DoctorFacts; outcome: ListingWrite };
+export type GatherFactsInput = { cwd: string; clock: () => number; fix: boolean };
+export type GatherFactsFn = (input: GatherFactsInput) => Promise<DoctorGathered>;
+
+export type PlanFixFn = (input: FixInput, block: string, mode: FixMode) => FixStep[];
+
+// ---------------------------------------------------------------------------------------------
 // `art state`
 // ---------------------------------------------------------------------------------------------
 
@@ -1816,7 +1947,7 @@ export type PrintResultFn = (
     }
 ) => void;
 
-/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks` and `at` when there are any. */
+/** The failure envelope as one line of JSON: `ok`, `command`, `error`, then `hint`, `log`, `tail`, `errorLines`, `checks`, `fixed` and `at` when there are any. */
 export type FailureEnvelopeFn = (
     command: string | null,
     error: string,
@@ -1826,6 +1957,7 @@ export type FailureEnvelopeFn = (
         tail?: readonly string[] | undefined;
         errorLines?: readonly string[] | undefined;
         checks?: readonly DoctorCheck[] | undefined;
+        fixed?: FixedListing | undefined;
         at?: string | undefined;
     }
 ) => string;
@@ -1996,7 +2128,7 @@ export type RenderCommandFn = (spec: NewSpec) => string;
 export type CommandFileFn = (commandsDir: string, words: readonly string[]) => string;
 
 /** `art new <command words>... --description <text> ...`: writes the file, returns the exit code. */
-export type NewCommandFn = (words: string[], host: HostOptions, cwd: string) => number;
+export type NewCommandFn = (words: string[], host: HostOptions, cwd: string) => Promise<number>;
 
 // ---------------------------------------------------------------------------------------------
 // Windows: `.cmd` and `.bat` files
