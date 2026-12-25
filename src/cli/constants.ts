@@ -182,7 +182,7 @@ Writes the file of a new command in the commands folder of the project: one word
   --destructive          writes "destructive: true"
   --supports-dry-run     writes "dryRun: true" and a ctx.plan / ctx.dryRun block
 
-A command listing that art agents wrote is brought up to date.`;
+The command list in AGENTS.md is brought up to date, or written after the pointer of art init.`;
 
 export const NEW_FLAGS = {
     json: '--json',

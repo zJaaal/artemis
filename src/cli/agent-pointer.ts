@@ -34,6 +34,15 @@ export const pointerText: PointerText = (bin) =>
         `${POINTER_LEAD} \`${bin}\`. Start with \`npx ${bin} ${POINTER_MARKER}\`, call one with \`--json\`, and pass \`--dry-run\` before \`--yes\` on a destructive one. To write a new one: \`npx ${bin} new <words> --description "..."\`, and \`npx ${bin} help --authoring\` has the rules.`
     ].join(LF_EOL);
 
+const isPointerLine = (line: string): boolean =>
+    line.includes(POINTER_LEAD) && line.includes(POINTER_MARKER);
+
+/** The index of the line that is the pointer of `art init`, of any version; -1 when there is none. */
+export const pointerIndex = (lines: readonly string[]): number => lines.findIndex(isPointerLine);
+
+/** Whether a text has the pointer of `art init`: one line with both of its phrases. */
+export const hasPointer = (text: string): boolean => pointerIndex(text.split(LF_EOL)) !== -1;
+
 /** The line ending a file uses: CRLF when its first line ends with one. */
 export const eolOf = (text: string): string => {
     const [first = ''] = text.split(LF_EOL);

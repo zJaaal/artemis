@@ -21,9 +21,7 @@ import {
     LISTING_RUNNER,
     LISTING_START,
     LISTING_START_LINE,
-    PLACE_MODE,
-    POINTER_LEAD,
-    POINTER_MARKER
+    PLACE_MODE
 } from '../constants.js';
 import { briefListing, commandNotes, topicRows, withNotes } from '../help/help.js';
 import type {
@@ -36,11 +34,14 @@ import type {
     ListingFileOfFn,
     ListingProblem,
     PlaceListingFn,
-    VisibleManifestFn
+    VisibleManifestFn,
+    WrittenLinesFn
 } from '../models.js';
-import { eolOf } from './agent-pointer.js';
+import { eolOf, pointerIndex } from './agent-pointer.js';
 import {
     BINARY_WORDS,
+    LISTING_UPDATED_PREFIX,
+    LISTING_WRITTEN_PREFIX,
     LIST_SEPARATOR,
     LISTING_NONE,
     LISTING_NOT_CHECKED,
@@ -137,9 +138,6 @@ export const findListing: FindListingFn = (text) => {
 
 const isBlank = (line: string): boolean => line.trim() === '';
 
-const isPointer = (line: string): boolean =>
-    line.includes(POINTER_LEAD) && line.includes(POINTER_MARKER);
-
 /** The lines without the blank ones at the end. */
 const trimmedEnd = (lines: readonly string[]): string[] =>
     lines.slice(0, lines.findLastIndex((line) => !isBlank(line)) + 1);
@@ -189,7 +187,7 @@ export const placeListing: PlaceListingFn = (text, block, mode) => {
     }
 
     const lines = linesOf(text);
-    const pointer = lines.findIndex(isPointer);
+    const pointer = pointerIndex(lines);
 
     if (pointer !== -1 && mode !== PLACE_MODE.REPLACE_ONLY) {
         const blank = lines.findIndex((line, index) => index > pointer && isBlank(line));
@@ -222,6 +220,12 @@ export const listingFileOf: ListingFileOfFn = (read) => {
             return undefined;
     }
 };
+
+/** One line per file the block was placed in or changed in. */
+export const writtenLines: WrittenLinesFn = ({ written, updated }) => [
+    ...written.map((file) => `${LISTING_WRITTEN_PREFIX}${file}`),
+    ...updated.map((file) => `${LISTING_UPDATED_PREFIX}${file}`)
+];
 
 /** Whether CLAUDE.md reads AGENTS.md, so it needs no block of its own. */
 export const importsAgents = (text: string): boolean => AGENTS_IMPORT.test(text);

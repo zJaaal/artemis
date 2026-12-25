@@ -16,6 +16,7 @@ import { withMode } from '../test/permissions.js';
 import { commandSource, makeProject, writeCommand } from '../test/project.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
+import { pointerText } from './agent-pointer.js';
 import { NEW_USAGE_LINE, TYPE_WARNING } from './constants.js';
 import { cli } from './index.js';
 
@@ -498,7 +499,30 @@ describe('art new: the command listing', () => {
         expect(envelope(out).result).not.toHaveProperty('listing');
     });
 
-    test('places nothing and loads nothing where there is no block', async () => {
+    test('places a block after the pointer of init where there is none', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(agentsFile(root), `${pointerText('art')}\n`);
+
+        const { out } = await art(ADD, root);
+
+        expect([out, fs.readFileSync(agentsFile(root), 'utf8')]).toEqual([
+            expect.stringContaining(`\nWrote the command listing in ${agentsFile(root)}\n`),
+            expect.stringContaining('`npx art added` x')
+        ]);
+    });
+
+    test('and, under --json, the file it placed it in is in listing', async () => {
+        const root = newProject();
+
+        fs.writeFileSync(agentsFile(root), `${pointerText('art')}\n`);
+
+        const { out } = await art([...ADD, '--json'], root);
+
+        expect(envelope(out).result).toMatchObject({ listing: [agentsFile(root)] });
+    });
+
+    test('with no pointer and no block places nothing and loads nothing', async () => {
         const root = newProject();
 
         fs.writeFileSync(agentsFile(root), '# A\n');

@@ -29,7 +29,6 @@ import type {
     DoctorCommandFn,
     DoctorFacts,
     DoctorGathered,
-    FixedListing,
     ListingWrite,
     DoctorHistory,
     DoctorWordsRead,
@@ -50,15 +49,13 @@ import {
     WORD_NAMES,
     DOCTOR_FIX_INDENT,
     DOCTOR_ID_WIDTH,
-    DOCTOR_STATUS_LABEL,
-    LISTING_UPDATED_PREFIX,
-    LISTING_WRITTEN_PREFIX
+    DOCTOR_STATUS_LABEL
 } from './constants.js';
 import { doctorFailure, listingFailure, runDoctor } from './doctor.js';
 import { writeListing } from './listing-write.js';
 import { manifest } from '../help/help.js';
 import { readAgentFiles } from './listing-files.js';
-import { listingBlock, listingFileOf } from './listing.js';
+import { listingBlock, listingFileOf, writtenLines } from './listing.js';
 import { findProject, resolveSettings, resolveStateDir } from './settings.js';
 import { wordHelp } from './word-help.js';
 
@@ -260,11 +257,6 @@ const checkLine = (check: DoctorCheck, style: Style): string => {
     return `${paint(DOCTOR_STATUS_LABEL[check.status])}  ${check.id.padEnd(DOCTOR_ID_WIDTH)} ${check.message}${fix}`;
 };
 
-const fixLines = ({ written, updated }: FixedListing): string[] => [
-    ...written.map((file) => `${LISTING_WRITTEN_PREFIX}${file}`),
-    ...updated.map((file) => `${LISTING_UPDATED_PREFIX}${file}`)
-];
-
 /**
  * `doctor [--fix] [--quiet] [--json]`: checks the install and the project and gives a fix for each problem.
  * Handled by the shipped binary itself, like `init` and `state`, so it works where there is no
@@ -305,7 +297,7 @@ export const doctorCommand: DoctorCommandFn = async (words, options, cwd) => {
         return failure ? EXIT_CODE.FAILED : EXIT_CODE.OK;
     }
 
-    const lines = [...fixLines(outcome), ...checks.map((check) => checkLine(check, style))];
+    const lines = [...writtenLines(outcome), ...checks.map((check) => checkLine(check, style))];
 
     io.stdout.write(`${lines.join('\n')}\n`);
 

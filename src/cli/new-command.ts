@@ -7,14 +7,9 @@ import type { EarlierCommand, NewCommandFn, NewSpec } from '../models.js';
 import { printResult } from '../run/report.js';
 import { resolveWorld } from '../run/world.js';
 import { messageOf } from '../utils/error-message.js';
-import {
-    LISTING_UPDATED_PREFIX,
-    MODULE_TYPE,
-    NEW_HELP,
-    NEW_WORD,
-    TYPE_WARNING
-} from './constants.js';
+import { MODULE_TYPE, NEW_HELP, NEW_WORD, TYPE_WARNING } from './constants.js';
 import { refreshListing } from './listing-refresh.js';
+import { writtenLines } from './listing.js';
 import { checkNew, commandFile, parseNewWords, renderCommand } from './new.js';
 import { projectOrThrow } from './project.js';
 import { resolveSettings } from './settings.js';
@@ -117,7 +112,8 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
         io.stderr.write(`Warning: ${TYPE_WARNING}\n`);
     }
 
-    const { updated, warnings } = await refreshListing(project.root, { bin, commandsDir });
+    const { warnings, ...listing } = await refreshListing(project.root, { bin, commandsDir });
+    const listed = [...listing.written, ...listing.updated];
 
     if (!read.quiet) {
         warnings.forEach((warning) => io.stderr.write(`Warning: ${warning}\n`));
@@ -126,11 +122,8 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
     printResult(io, {
         json: read.json,
         command: NEW_WORD,
-        text: [
-            `Created ${file}`,
-            ...updated.map((path) => `${LISTING_UPDATED_PREFIX}${path}`)
-        ].join(NEWLINE),
-        result: { id, file, ...(updated.length ? { listing: updated } : {}) },
+        text: [`Created ${file}`, ...writtenLines(listing)].join(NEWLINE),
+        result: { id, file, ...(listed.length ? { listing: listed } : {}) },
         extras: { next: [next] }
     });
 

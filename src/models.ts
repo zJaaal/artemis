@@ -1818,8 +1818,8 @@ export type AgentFileRead = { path: string; real: string } & (
 export type ReadAgentFilesFn = (root: string) => AgentFileRead[];
 export type ListingFileOfFn = (read: AgentFileRead) => ListingFileFact | undefined;
 
-/** What `art new` did to the listing: the files it changed, and what to warn about. */
-export type ListingRefresh = { updated: string[]; warnings: string[] };
+/** What `art new` did to the listing: the files it wrote, and what to warn about. */
+export type ListingRefresh = FixedListing & { warnings: string[] };
 export type RefreshListingFn = (
     root: string,
     settings: Pick<CliSettings, 'bin' | 'commandsDir'>
@@ -1837,6 +1837,8 @@ export type ListingFailure = { access: FileAccess; path: string; reason: string 
 export type FixedListing = { written: string[]; updated: string[] };
 
 export type ListingWrite = FixedListing & { failures: ListingFailure[] };
+
+export type WrittenLinesFn = (files: FixedListing) => string[];
 
 export type WriteListingFn = (
     root: string,
