@@ -209,7 +209,7 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
   - every list of the binary's words goes back to what it was in 1.5.1.
 
   - `plain-words.ts` and the move of `assertCommandsFolder`/`missingCommandsError` to `project.ts` go back to 1.5.1, since each now has one user (`DOCTOR_FLAGS` returns, with `fix`).
-  - The constants left from the word are renamed, with texts that do not mention it: `AGENTS_FILE_HINT` and `AGENTS_APPEARED_REASON` ("while art agents was running").
+  - The constants left from the word are renamed: `AGENTS_FILE_HINT` becomes `LISTING_FILE_HINT` (same text), and `AGENTS_APPEARED_REASON` becomes `LISTING_APPEARED_REASON`, "it appeared while art doctor --fix was running".
 
   `listing-files.ts` stays.
 - **`listing-refresh.ts` changes,** for `art new`: it calls `planFix` in `PLACE` mode, loads when a file has a block or has the pointer without one, and returns `written` and `updated`.
@@ -294,7 +294,9 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - current;
     - broken;
     - CLAUDE.md without a pointer skipped;
-    - a linked CLAUDE.md once.
+    - a linked CLAUDE.md once;
+    - `PLACE` with no AGENTS.md creates nothing;
+    - `PLACE` with an AGENTS.md that has no pointer and no block skips it.
   - **`art doctor --fix`:**
     - a project with a pointer gets the block after it;
     - a project with no AGENTS.md gets one;
@@ -306,13 +308,13 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - `--json` without `--fix` has no `fixed`;
     - only CLAUDE.md with the pointer: the block goes there and no AGENTS.md is created;
     - a broken block is left alone and the check warns;
-    - a file it cannot write exits 1 with the hint;
+    - a file it cannot write, in text: the checks print, then the Error and Hint lines, exit 1;
     - the `listing` check after `--fix` is `ok`;
     - `--fix` with an argument exits 2;
     - `--fix` with `--yes` exits 2;
     - `--fix` with `--dry-run` exits 2;
     - nothing to build from: no project, no commands folder, a bad `artemis` key (three tests), nothing written and exit 1;
-    - a file it cannot write: the checks still run, exit 1, `checks` and `fixed` in the envelope;
+    - a file it cannot write, with `--json`: the checks still run, exit 1, `checks` and `fixed` in the envelope;
     - a broken command file: the list is written, doctor exits 1, `fixed` in the failure envelope.
   - **`art new`:**
     - refreshes an existing block, with `listing` in the JSON;
@@ -321,7 +323,8 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
     - a refresh that fails warns, and `new` exits 0.
   - **`art help`, the warning:**
     - a stale block prints the warning on stderr;
-    - a topic shown and `--help` on a command warn too;
+    - a topic shown (`art db`) warns;
+    - `--help` on a command warns;
     - `help --agents` does not;
     - the `help` of a published tool never warns;
     - `--quiet` hides it;
