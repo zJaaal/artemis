@@ -180,16 +180,18 @@ const isBusyRead = (error: unknown): boolean => BUSY_READ_CODES.includes(codeOf(
  * pending state until the last handle closes, so a busy read is tried again `BUSY_READ_RETRIES`
  * times, `BUSY_READ_RETRY_MS` apart, and then the last error is thrown.
  */
-export const readTextWhenFree: ReadTextWhenFreeFn = (file, edges = REAL_BUSY_READ_EDGES) => {
+export const readTextWhenFree: ReadTextWhenFreeFn = (file, edges) => {
+    const { read, sleep } = { ...REAL_BUSY_READ_EDGES, ...edges };
+
     for (let attempt = 0; ; attempt++) {
         try {
-            return edges.read(file);
+            return read(file);
         } catch (error) {
             if (attempt >= BUSY_READ_RETRIES || !isBusyRead(error)) {
                 throw error;
             }
 
-            edges.sleep(BUSY_READ_RETRY_MS);
+            sleep(BUSY_READ_RETRY_MS);
         }
     }
 };

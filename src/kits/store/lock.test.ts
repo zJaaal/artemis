@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { ERROR_CODE } from '../../constants.js';
+import { BUSY_READ_RETRY_MS, ERROR_CODE } from '../../constants.js';
 import { CommandError } from '../../errors/errors.js';
 import { HOLDER_PID, DEAD_PID, SHORT_TIMEOUT_MS } from '../../test/constants.js';
 import { createFakeLockEdges, FAKE_PID } from '../../test/lock-edges.js';
@@ -323,10 +323,16 @@ describe('withLockSync: a lock that Windows is still deleting', () => {
         (code) => {
             const { stateFile, lock } = setUp();
 
+            const { edges, pauses } = createFakeLockEdges({
+                isProcessAlive: nobodyIsAlive,
+                timeoutMs: SHORT_TIMEOUT_MS
+            });
+
             holdFile(lock, `${DEAD_PID} gone`);
             failNextRead(code);
 
-            expect(withLockSync(stateFile, () => 'took over', quietEdges())).toBe('took over');
+            expect(withLockSync(stateFile, () => 'took over', edges)).toBe('took over');
+            expect(pauses).toEqual([BUSY_READ_RETRY_MS]);
         }
     );
 

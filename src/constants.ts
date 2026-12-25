@@ -599,7 +599,11 @@ export const CMD_ESCAPED_QUOTE = '$1$1\\"';
 /** Windows refuses to rename over a file another process has open (EPERM, EACCES or EBUSY): try again, briefly. */
 export const ATOMIC_RENAME_RETRIES = 10;
 export const ATOMIC_RENAME_RETRY_MS = 20;
-export const ATOMIC_RENAME_RETRY_CODES: readonly string[] = ['EPERM', 'EACCES', 'EBUSY'];
+export const ATOMIC_RENAME_RETRY_CODES: readonly string[] = [
+    ERROR_CODE.PERMISSION_DENIED,
+    ERROR_CODE.ACCESS_DENIED,
+    ERROR_CODE.BUSY
+];
 
 /** Windows has no process groups and no polite signal: `taskkill /T /F` ends a process and everything it started. */
 export const TASKKILL_COMMAND = 'taskkill';

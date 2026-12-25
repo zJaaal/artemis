@@ -83,11 +83,14 @@ function takeOver({ lock, ownership, edges }: LockAttempt, observed: string): Lo
         clearAbandonedGuard(guard, edges);
 
         // Someone else is taking over: wait for them, as for any other holder.
-        return { kind: LOCK_STEP.WAIT, holder: holderOf(readTextWhenFree(guard) ?? '') };
+        return {
+            kind: LOCK_STEP.WAIT,
+            holder: holderOf(readTextWhenFree(guard, { sleep: edges.pause }) ?? '')
+        };
     }
 
     try {
-        if (readTextWhenFree(lock) === observed) {
+        if (readTextWhenFree(lock, { sleep: edges.pause }) === observed) {
             removeFile(lock);
         }
     } finally {
@@ -99,7 +102,7 @@ function takeOver({ lock, ownership, edges }: LockAttempt, observed: string): Lo
 
 /** The lock exists: wait for its holder, or take it over if the holder is gone. */
 function contend(attempt: LockAttempt): LockStep {
-    const observed = readTextWhenFree(attempt.lock);
+    const observed = readTextWhenFree(attempt.lock, { sleep: attempt.edges.pause });
 
     // Released while we looked: just try to create it again.
     if (observed === undefined) {
@@ -118,8 +121,8 @@ export const tryLock: TryLockFn = (attempt) =>
     createExclusive(attempt.lock, attempt.ownership) ? ACQUIRED : contend(attempt);
 
 /** Gives the lock back, but only if it is still ours: never delete one another process holds. */
-function release({ lock, ownership }: LockAttempt): void {
-    if (readTextWhenFree(lock) === ownership) {
+function release({ lock, ownership, edges }: LockAttempt): void {
+    if (readTextWhenFree(lock, { sleep: edges.pause }) === ownership) {
         removeFile(lock);
     }
 }
