@@ -1306,6 +1306,8 @@ export type RunOptions = {
     cwd?: string | undefined;
     /** The absolute path of the audit trail. Without it `run()` records nothing; the shipped `art` passes it. */
     auditFile?: string | undefined;
+    /** Called after help describing commands was printed with exit 0. The shipped `art` passes it. */
+    onHelp?: OnHelp | undefined;
     /** The audit trail's edges, for a test: the append and the clock. */
     audit?: Partial<AuditEdges> | undefined;
 };
@@ -1529,6 +1531,7 @@ export type Session = World & {
     scope: RunScope;
     /** Without an audit file there is none. */
     recorder: Recorder | undefined;
+    onHelp: OnHelp | undefined;
 };
 
 /** What help prints as text, and what it prints under --json. */
@@ -1794,6 +1797,17 @@ export type ListingFacts = { files: readonly ListingFileFact[]; expected: string
 
 /** What `doctor` says of one file with a problem, and how to fix it. */
 export type ListingProblem = { message: string; fix: string };
+
+export type StaleListingsFn = (files: readonly ListingFileFact[], block: string) => string[];
+
+/** What `run()` calls after it printed help describing commands: the shipped `art` checks the list. */
+export type OnHelp = (registry: Registry) => void;
+
+export type StaleWarningFn = (
+    project: Pick<Project, 'root'>,
+    bin: string,
+    host: HostOptions
+) => OnHelp;
 
 export type ListingCheckFn = (facts: ListingFacts) => Omit<DoctorCheck, 'id'>;
 

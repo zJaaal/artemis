@@ -118,6 +118,10 @@ export const SKILL_SHADOW_WARNING =
 export const SKILL_OVERWRITE_HINT_PREFIX = 'Pass --yes to overwrite';
 export const SKILL_WRITE_HINT = 'Give --write the path of a file, in a folder that can be created.';
 
+/** The warning of `art help`, around the names of the files whose list is out of date. */
+export const LISTING_STALE_PREFIX = 'Warning: the command list in ';
+export const LISTING_STALE_SUFFIX = ' is out of date: run art doctor --fix.';
+export const LISTING_STALE_JOINER = ' and ';
 export const LISTING_REFRESH_FAILED_PREFIX = 'could not update the command listing in ';
 export const LISTING_FILE_HINT = 'Check that it is a file you can read and write.';
 export const LISTING_APPEARED_REASON = 'it appeared while art doctor --fix was running';

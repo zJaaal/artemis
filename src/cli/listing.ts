@@ -15,6 +15,7 @@ import {
     LINE_BREAKS,
     LISTING_ACTION,
     LISTING_END,
+    LISTING_FOLDED_LEAD,
     LISTING_KIND,
     LISTING_LEAD_END,
     LISTING_LEAD_START,
@@ -34,6 +35,7 @@ import type {
     ListingFileOfFn,
     ListingProblem,
     PlaceListingFn,
+    StaleListingsFn,
     VisibleManifestFn,
     WrittenLinesFn
 } from '../models.js';
@@ -79,7 +81,9 @@ const listLine = (call: string, text: string): string => oneLine(`- ${codeSpan(c
  */
 export const commandListing: CommandListingFn = ({ brief, moreLabel }) => {
     const call = (words: string): string => `${LISTING_RUNNER} ${brief.bin} ${words}`;
-    const topics = moreLabel === BRIEF_TOPIC_LABEL ? topicRows(brief.topics) : [];
+    const folded = moreLabel === BRIEF_TOPIC_LABEL;
+    const topics = folded ? topicRows(brief.topics) : [];
+    const lead = `${LISTING_LEAD_START}${codeSpan(call(BRIEF_MORE_SUFFIX))}${LISTING_LEAD_END}`;
 
     const commandLine = (command: BriefCommand): string =>
         listLine(
@@ -96,7 +100,7 @@ export const commandListing: CommandListingFn = ({ brief, moreLabel }) => {
 
     return [
         LISTING_START_LINE,
-        `${LISTING_LEAD_START}${codeSpan(call(BRIEF_MORE_SUFFIX))}${LISTING_LEAD_END}`,
+        folded ? LISTING_FOLDED_LEAD : lead,
         ...(lines.length ? ['', ...lines] : []),
         LISTING_END
     ].join(LF_EOL);
@@ -230,6 +234,16 @@ export const writtenLines: WrittenLinesFn = ({ written, updated }) => [
 /** Whether CLAUDE.md reads AGENTS.md, so it needs no block of its own. */
 export const importsAgents = (text: string): boolean => AGENTS_IMPORT.test(text);
 
+/** Whether a block is the expected one, whatever the line endings of its file. */
+const isExpected = (text: string, expected: string): boolean =>
+    text.split(/\r?\n/).join(LF_EOL) === expected;
+
+/** The names of the files whose complete block is not the one that would be written now. */
+export const staleListings: StaleListingsFn = (files, block) =>
+    files.flatMap((file) =>
+        'text' in file && !isExpected(file.text, block) ? [path.basename(file.path)] : []
+    );
+
 /** The one sentence and fix of a file, or undefined when its block is the expected one. */
 function problemOf(file: ListingFileFact, expected: string): ListingProblem | undefined {
     const name = path.basename(file.path);
@@ -248,7 +262,7 @@ function problemOf(file: ListingFileFact, expected: string): ListingProblem | un
         };
     }
 
-    return file.text.split(/\r?\n/).join(LF_EOL) === expected
+    return isExpected(file.text, expected)
         ? undefined
         : {
               message: `The command listing in ${name} is out of date.`,

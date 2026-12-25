@@ -5,6 +5,7 @@ import {
     DOCTOR_STATUS,
     LISTING_ACTION,
     LISTING_END,
+    LISTING_FOLDED_LEAD,
     LISTING_KIND,
     LISTING_START,
     LISTING_START_LINE,
@@ -26,6 +27,7 @@ import {
     listingBlock,
     listingCheck,
     placeListing,
+    staleListings,
     visibleManifest
 } from './listing.js';
 
@@ -100,6 +102,10 @@ describe('commandListing', () => {
 
     test('a folded project lists its topics with their counts', () => {
         expect(linesOf(folded())[3]).toBe(TOPIC_LINE);
+    });
+
+    test('a folded list has the folded lead line', () => {
+        expect(linesOf(folded())[1]).toBe(LISTING_FOLDED_LEAD);
     });
 
     test('the top-level commands come after the topics', () => {
@@ -358,5 +364,25 @@ describe('listingCheck', () => {
         ];
 
         expect(listingCheck({ files, expected: block }).fix).toBe(LISTING_OUTDATED_FIX);
+    });
+});
+
+describe('staleListings', () => {
+    test('names a file whose block differs', () => {
+        expect(staleListings([{ path: AGENTS, text: old }], block)).toEqual(['AGENTS.md']);
+    });
+
+    test('does not name a current block, whatever its line endings', () => {
+        const files = [{ path: AGENTS, text: block.replaceAll('\n', '\r\n') }];
+
+        expect(staleListings(files, block)).toEqual([]);
+    });
+
+    test('does not name a broken block', () => {
+        expect(staleListings([{ path: AGENTS, noEnd: true }], block)).toEqual([]);
+    });
+
+    test('names nothing where there is no block', () => {
+        expect(staleListings([], block)).toEqual([]);
     });
 });

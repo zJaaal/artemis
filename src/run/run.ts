@@ -699,12 +699,17 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         if (searched.present) {
             showSearch(session, searched, rest);
         } else if (rest.includes(AGENTS_FLAG) || rest.includes(AUTHORING_FLAG)) {
+            // A document about Artemis, not help describing the commands
             showAgentsDoc(session, helpWords, rest);
+
+            return EXIT_CODE.OK;
         } else if (rest.includes(BRIEF_FLAG)) {
             showBriefFor(session, helpWords);
         } else {
             showHelpFor(session, helpWords);
         }
+
+        session.onHelp?.(session.registry);
 
         return EXIT_CODE.OK;
     }
@@ -729,6 +734,7 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         // A topic runs nothing, so a log or a plan asked of it would silently never exist
         assertHelpFlags(session, leading, rest);
         showHelpFor(session, target.topic.id.split(ID_SEPARATOR));
+        session.onHelp?.(session.registry);
 
         return EXIT_CODE.OK;
     }
@@ -750,6 +756,7 @@ async function dispatch(session: Session, argv: string[]): Promise<number> {
         // Reading the help of a command is not running it
         session.state.audit.recordable = false;
         showHelpFor(session, target.entry.id.split(ID_SEPARATOR));
+        session.onHelp?.(session.registry);
 
         return EXIT_CODE.OK;
     }
@@ -868,7 +875,8 @@ export const run: RunCliFn = async (argv, options) => {
                 state,
                 builtins: options.builtins,
                 scope,
-                recorder
+                recorder,
+                onHelp: options.onHelp
             },
             argv
         );

@@ -564,6 +564,9 @@ export const LISTING_RUNNER = 'npx';
 /** The lead line, around the call of `help <command> --json`. */
 export const LISTING_LEAD_START = `Every command is listed here: call the one you need directly, with \`--json\`, without \`${POINTER_MARKER}\` first. `;
 export const LISTING_LEAD_END = ' gives one command in full when its usage line is not enough.';
+/** A folded list has no line for every command, so its lead says how to reach one. */
+export const LISTING_FOLDED_LEAD =
+    'This project has too many commands to list them all: open a topic with its line below, then call the command you need with `--json`.';
 export const CODE_SPAN = '`';
 /** Wraps a code span that holds a backtick; the spaces are stripped by Markdown. */
 export const CODE_SPAN_DOUBLE_OPEN = '`` ';
