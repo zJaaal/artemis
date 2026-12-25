@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'vitest';
 
+import { LISTING_END, LISTING_LEAD_START, LISTING_START_LINE } from '../constants.js';
 import { createSink } from '../test/sink.js';
 import { createTempFolders } from '../test/temp.js';
 import { pointerText } from './agent-pointer.js';
@@ -119,6 +120,26 @@ describe('init: the agent pointer on the disk', () => {
         initProject(dir);
 
         expect(read(dir, 'AGENTS.md')).toBe(text);
+    });
+
+    test('a block written before init, which names the discovery call, gets the pointer', () => {
+        const dir = newDir();
+        const text = `${LISTING_START_LINE}\n${LISTING_LEAD_START}\n${LISTING_END}\n`;
+
+        write(dir, 'AGENTS.md', text);
+        initProject(dir);
+
+        expect(read(dir, 'AGENTS.md')).toBe(`${text}\n${POINTER}\n`);
+    });
+
+    test('a hand-written AGENTS.md that names help --json --brief gets the pointer', () => {
+        const dir = newDir();
+        const text = '# Mine\n\nRun `npx art help --json --brief` to see the commands.\n';
+
+        write(dir, 'AGENTS.md', text);
+        initProject(dir);
+
+        expect(read(dir, 'AGENTS.md')).toBe(`${text}\n${POINTER}\n`);
     });
 
     test('a CRLF file gets CRLF line endings', () => {

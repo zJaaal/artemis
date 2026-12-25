@@ -110,7 +110,7 @@ export const planPointer: PlanPointerFn = ({
 
     const claudeImports = claude !== undefined && AGENTS_IMPORT.test(claude.text);
 
-    if (agents !== undefined && !agents.text.includes(POINTER_MARKER)) {
+    if (agents !== undefined && !hasPointer(agents.text)) {
         append(agents, pointer);
     }
 
@@ -123,7 +123,7 @@ export const planPointer: PlanPointerFn = ({
         });
     }
 
-    if (claude !== undefined && !claudeImports && !claude.text.includes(POINTER_MARKER)) {
+    if (claude !== undefined && !claudeImports && !hasPointer(claude.text)) {
         append(claude, pointer);
     }
 
