@@ -124,15 +124,18 @@ After it writes the new command's file, `art new` brings the list up to date:
 
 ### `art help`: a warning when the list is stale
 
-After `art help` prints (any form: the listing, a topic, a command, `--search`, `--brief`, `--json`), the shipped `art` compares the block of each file that has a complete one with what would be written now (line endings normalized).
+**When:** the first word after any leading global flags is `help`, or there is no word at all (bare `art`), and that run returned exit `0`. `--help` on a command or topic, `help --agents` and `help --authoring` included, does not warn: only a call that lists or describes commands through the word `help`. Then the shipped `art` compares the block of each file that has a complete one with what would be written now (line endings normalized).
 - **When one differs:** one line on stderr, `Warning: the command list in <file> is out of date: run art doctor --fix.` (`<file>` the file name; two files are joined as `AGENTS.md and CLAUDE.md`).
 - **Hidden by `--quiet`.** It is never in the `--json` envelope, never changes the exit code, and nothing is written.
 - **No warning when:**
   - no file has a block, or a block is broken (`doctor` reports that);
   - the files cannot be read;
-  - the registry has load errors, since then the list would differ only because a file is broken.
+  - the registry has any warning (a file that does not load, an alias clash), since then the list may differ for that reason alone.
 - **Not on any other run,** and not for a published tool or a `run()` caller.
-- **Placement:** a pure `staleListings(files, block): string[]` in `src/cli/listing.ts`, called from the shipped route in `src/cli/launch.ts` after help has printed. The reads go through `readTextIfExists`.
+- **Placement:**
+  - a pure `staleListings(files, block): string[]` in `src/cli/listing.ts`;
+  - called from the shipped route in `src/cli/launch.ts` after `run()` returned, which runs `discover()` again, silently, for the registry;
+  - the reads go through `readTextIfExists`.
 
 ### `art init`: finding its own pointer
 
@@ -156,12 +159,17 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
   - `agents` and `claude` are `TextFile | undefined`.
   - Each step is `{ path, action, text? }`, AGENTS.md first, with `action` a `ListingAction`.
 - **Loading:** it loads the commands (`discover`). Load warnings print on stderr, hidden by `--quiet`. A registry with load errors still gets a list, without the broken commands, and the `commands` check fails as it does today.
+- **Nothing to build from:** no project, a bad `artemis` key or a missing commands folder. `--fix` writes nothing, the checks run as usual, and `fixed` has two empty arrays.
 - **A broken block** is left alone. The `listing` check reports it.
 - **A file it cannot read or write,** or a new AGENTS.md that `createExclusive` finds already there: exit `1`, with the path and the reason in the error, and the hint "Check that it is a file you can read and write." Files already written stay written.
 - **Text:** before the checks, one line per file it changed: `Wrote the command listing in <file>` or `Updated the command listing in <file>` (absolute paths). Nothing when it changed nothing.
-- **`--json`:** the result gains `fixed: { written: string[], updated: string[] }` (absolute paths, each always present) only when `--fix` was given.
+- **`--json`:** with `--fix`, the output gains `fixed: { written: string[], updated: string[] }` (absolute paths, each always present). It goes in the result on success, and next to `checks` in the failure envelope when a check fails (`failureEnvelope` takes the key). Without `--fix`, there is no `fixed`.
 - **Not destructive:** it changes nothing outside its own block, so it never asks. `--yes`, `--dry-run`, `--log` and any argument stay usage errors (exit `2`), as today.
-- **The parser:** `PLAIN_WORD_FLAGS` gains `fix`, accepted by `doctor` only.
+- **The parser:** `PLAIN_WORD_FLAGS` gains `fix`, accepted by `doctor` only. Its usage-error hint becomes "doctor takes --fix, --quiet, --json and --help."
+- **The `doctor` entry of `BUILTINS`:**
+  - the usage line becomes `doctor [--fix] [--quiet] [--json]`;
+  - `flags` gains `fix: { type: 'boolean', description: 'Write or update the command list' }`;
+  - so `help --json`, `art doctor --help` and the docs show it.
 
 **`DoctorFacts` gains `listing`:**
 - **Each file with a block, or one that cannot be read:** `{ path, text }`, `{ path, noEnd: true }` or `{ path, problem }`, where `problem` is the reason it could not be read.
@@ -195,7 +203,11 @@ One new check, `listing` (`DOCTOR_CHECK.LISTING`, added to the `as const` object
   - `src/cli/agents-command.ts` and its tests;
   - every list of the binary's words goes back to what it was in 1.5.1.
 
-  The shared parts (`assertCommandsFolder` in `project.ts`, `plain-words.ts`, `listing-files.ts`, `listing-refresh.ts`) stay.
+  The shared parts (`assertCommandsFolder` in `project.ts`, `plain-words.ts`, `listing-files.ts`) stay.
+- **`listing-refresh.ts` changes,** for `art new`:
+  - `PLACE` mode for AGENTS.md, and for CLAUDE.md under the pointer rule (`REPLACE_ONLY` when it imports AGENTS.md);
+  - it loads when a file has a block or has the pointer without one;
+  - it returns `written` and `updated`.
 - **Constants:** markers, the start line, the lead line, `POINTER_LEAD`, the text lines and the warning go in `src/constants.ts` or `src/cli/constants.ts`, following where their neighbours live. The as-const rule applies to any value set.
 - **No new suffix constants:** the note text is reused from `help.ts`.
 - **The pointer:** its text and size are unchanged (`INIT_POINTER_MAX_BYTES`), apart from using `POINTER_LEAD`.
