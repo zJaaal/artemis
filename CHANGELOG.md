@@ -4,6 +4,12 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ## Unreleased
 
+## 1.6.1 (2026-12-26)
+
+### Changed
+
+- Docs: the README says what the list of commands in AGENTS.md was measured to save and cost, in Claude Code: fewer tokens than plain scripts, about even with a hand-written list, a smaller saving above 40 commands, where the list folds, and no measurable cost in sessions that run no command.
+
 ## 1.6.0 (2026-12-25)
 
 ### Added
