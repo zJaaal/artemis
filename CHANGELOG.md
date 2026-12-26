@@ -14,13 +14,12 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ### Added
 
-- The list of commands in AGENTS.md: `art new` writes it and `art doctor --fix` writes or updates it.
+- The list of commands in AGENTS.md, so an agent calls the right command first instead of discovering it: in our runs it spent 14–18% fewer tokens than with plain scripts (see the README). `art new` writes it, `art doctor --fix` writes or updates it ([upgrading](docs/upgrading.md#upgrading-to-16)).
 - The `listing` check of `art doctor`.
 - `art help` warns on stderr when the list is out of date.
 
 ### Changed
 
-- `art new` places and refreshes the list.
 - `art init` recognises its pointer by both of its phrases.
 
 ### Fixed
@@ -31,7 +30,7 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ### Changed
 
-- An unknown command's hint names the commands whose description matches the words typed when no name is a clear typo (`art run tests` suggests `test`, not `bug`).
+- An unknown command's hint suggests commands by meaning when no name is a clear typo: `art run tests` suggests `test`, not `bug`.
 - Internal: `test:all` checks only the files git tracks.
 - The Release workflow's summary shows the approve command with the stage id.
 
@@ -64,9 +63,9 @@ What changed in each release, newest first. Breaking entries link to their secti
 ### Changed
 
 - A `_topic.js` that fails to load, or does not export `defineTopic(...)`, is a warning.
-- Under `--json` the output of a child is no longer echoed to stderr.
-- `tail` is at most 20 lines of 200 characters, and the lines of `errorLines` are cut at 200.
-- The text help of a command, built-in or topic states the global flags in one line.
+- Fewer tokens: under `--json` the output of a child is no longer echoed to stderr.
+- Fewer tokens: `tail` is at most 20 lines of 200 characters, and the lines of `errorLines` are cut at 200.
+- Fewer tokens: the text help of a command, built-in or topic states the global flags in one line.
 
 ## 1.3.0 (2026-11-14)
 
