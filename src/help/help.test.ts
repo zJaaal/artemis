@@ -13,6 +13,8 @@ import { art, envelope } from '../test/art.js';
 import { defineCommand } from '../define/define.js';
 import {
     briefListing,
+    commandHelp,
+    commandManifest,
     describeBuiltins,
     manifest,
     rootHelp,
@@ -23,6 +25,14 @@ import { createStyle } from './help.js';
 
 const manifestOf = async (...argv: string[]): Promise<Manifest> =>
     envelope(await art([...argv, '--json'])).result as Manifest;
+
+const entryOf = (definition: Parameters<typeof defineCommand>[0]) => ({
+    id: 'db prune',
+    file: 'prune.js',
+    definition: defineCommand(definition)
+});
+
+const base = { description: 'Prune', run: () => undefined };
 
 describe('help: text', () => {
     test('help lists topics and top-level commands with descriptions', async () => {
@@ -465,15 +475,60 @@ describe('briefListing: a nested topic', () => {
     });
 });
 
-describe('usage: the one string of a command', () => {
-    const entryOf = (definition: Parameters<typeof defineCommand>[0]) => ({
-        id: 'db prune',
-        file: 'prune.js',
-        definition: defineCommand(definition)
+describe('help <command>: the notes of args and flags', () => {
+    const helpOf = (definition: Parameters<typeof defineCommand>[0]): string =>
+        commandHelp('art', entryOf(definition), createStyle(false));
+
+    test('a required arg says so', () => {
+        const args = [{ name: 'target', description: 'What to prune', required: true }];
+
+        expect(helpOf({ ...base, args })).toContain('target  What to prune (required)');
     });
 
-    const base = { description: 'Prune', run: () => undefined };
+    test('an arg with a default shows it', () => {
+        const args = [{ name: 'target', description: 'What to prune', default: 'cache' }];
 
+        expect(helpOf({ ...base, args })).toContain('target  What to prune (default: cache)');
+    });
+
+    test('a string flag takes a <value>', () => {
+        const flags = { mode: { type: 'string' as const, description: 'How' } };
+
+        expect(helpOf({ ...base, flags })).toContain('--mode <value>  How');
+    });
+
+    test('a repeatable flag says so', () => {
+        const flags = { tag: { type: 'string' as const, multiple: true, description: 'Tags' } };
+
+        expect(helpOf({ ...base, flags })).toContain('Tags (repeatable)');
+    });
+
+    test('a flag with a default shows it', () => {
+        const flags = { mode: { type: 'string' as const, default: 'soft', description: 'How' } };
+
+        expect(helpOf({ ...base, flags })).toContain('How (default: soft)');
+    });
+});
+
+describe('commandManifest: the flags', () => {
+    test('a default is described as data', () => {
+        const flags = { mode: { type: 'string' as const, default: 'soft' } };
+
+        expect(commandManifest(entryOf({ ...base, flags })).flags).toMatchObject([
+            { name: 'mode', default: 'soft' }
+        ]);
+    });
+
+    test('choices are described as data', () => {
+        const flags = { mode: { type: 'string' as const, choices: ['soft', 'hard'] } };
+
+        expect(commandManifest(entryOf({ ...base, flags })).flags).toMatchObject([
+            { name: 'mode', choices: ['soft', 'hard'] }
+        ]);
+    });
+});
+
+describe('usage: the one string of a command', () => {
     test('a command with no args and no flags is its id', () => {
         expect(usage(entryOf(base))).toBe('db prune');
     });

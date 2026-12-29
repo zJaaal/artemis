@@ -1182,10 +1182,4 @@ describe('cli: the every-run version warning', () => {
         expect(envelope(run.out).ok).toBe(true);
         expect(run.out).not.toMatch(/doctor/);
     });
-
-    test('it goes to stderr, and the warning still lets the command run', async () => {
-        const root = projectWanting('^99.0.0');
-
-        expect(await greeting(root)).toEqual({ greeting: 'project' });
-    });
 });

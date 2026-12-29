@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { EXEC_NO_LOG_HINT, EXIT_CODE, LOG_FILE_HINT } from '../constants.js';
 import { art, envelope } from '../test/art.js';
@@ -9,7 +9,10 @@ import { createTempFolders } from '../test/temp.js';
 
 const folders = createTempFolders();
 
-afterEach(() => folders.cleanUp());
+afterEach(() => {
+    vi.restoreAllMocks();
+    folders.cleanUp();
+});
 
 const newLog = (name = 'run.log'): string => path.join(folders.make('artemis-run-log-'), name);
 
@@ -187,12 +190,29 @@ describe('--log: the order before run', () => {
         expect(read(file)).toBe('kept\n');
     });
 
-    test('a failed run still closes the file: it can be removed', async () => {
+    test('a failed run still writes what was waiting to the file', async () => {
         const file = newLog();
 
-        await art(['exec', 'process.exit(1)', '--log', file]);
+        await art(['exec', "console.log('last words'); process.exitCode = 1", '--log', file]);
 
-        expect(() => fs.rmSync(file)).not.toThrow();
+        expect(read(file)).toContain('last words\n');
+    });
+});
+
+describe('--log: a disk that fails', () => {
+    test('says the log is incomplete and why, and the result of the run stands', async () => {
+        const file = newLog();
+
+        vi.spyOn(fs, 'writeSync').mockImplementation(() => {
+            throw new Error('ENOSPC: no space left on device');
+        });
+
+        const run = await art(['hello', '--log', file]);
+
+        expect([run.code, run.err]).toEqual([
+            EXIT_CODE.OK,
+            `warning: the log file ${file} is incomplete: ENOSPC: no space left on device\n`
+        ]);
     });
 });
 
@@ -202,6 +222,10 @@ describe('--quiet', () => {
 
         expect(run.code).toBe(EXIT_CODE.OK);
         expect(run.err).toBe('');
+    });
+
+    test('hides ctx.warn of an invoked command too', async () => {
+        expect((await art(['invokes-logs', '--quiet'])).err).toBe('');
     });
 
     test('does not hide ctx.log in text mode: it is the result for people', async () => {

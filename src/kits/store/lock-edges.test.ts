@@ -10,7 +10,9 @@ const finishedProcessId = (): number => spawnSync(process.execPath, ['-e', '']).
 
 const INIT_PID = 1;
 const CLOCK_TOLERANCE_MS = 1000;
-const SHORT_PAUSE_MS = 1;
+const PAUSE_MS = 30;
+/** A timer may fire a moment early by the clock that measures it. */
+const TIMER_TOLERANCE_MS = 5;
 
 describe('isProcessAlive', () => {
     test('this very process is alive', () => {
@@ -34,14 +36,22 @@ describe('now and pause', () => {
         expect(Math.abs(now() - Date.now())).toBeLessThan(CLOCK_TOLERANCE_MS);
     });
 
-    test('pause returns after waiting', () => {
-        expect(() => pause(SHORT_PAUSE_MS)).not.toThrow();
+    test('pause blocks for at least the time asked', () => {
+        const started = performance.now();
+
+        pause(PAUSE_MS);
+
+        expect(performance.now() - started).toBeGreaterThanOrEqual(PAUSE_MS - TIMER_TOLERANCE_MS);
     });
 });
 
 describe('sleep', () => {
-    test('resolves after waiting', async () => {
-        await expect(sleep(SHORT_PAUSE_MS)).resolves.toBeUndefined();
+    test('resolves after at least the time asked', async () => {
+        const started = performance.now();
+
+        await sleep(PAUSE_MS);
+
+        expect(performance.now() - started).toBeGreaterThanOrEqual(PAUSE_MS - TIMER_TOLERANCE_MS);
     });
 
     test('aborting it ends the wait early, without an error', async () => {

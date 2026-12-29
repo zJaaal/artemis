@@ -300,7 +300,7 @@ setTimeout(() => process.stdout.write('three\\n'), ${GAP_MS * 2});`;
     });
 
     test('an inherited child reports nothing through onData', async () => {
-        const { pieces } = await runNode('process.exit(0)', { pipe: false });
+        const { pieces } = await runNode("process.stdout.write(' ')", { pipe: false });
 
         expect(pieces).toEqual([]);
     });
