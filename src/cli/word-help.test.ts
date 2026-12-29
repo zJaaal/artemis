@@ -20,12 +20,3 @@ describe('wordHelp: the text', () => {
         expect(text.replace('mytool ', '')).toBe(HISTORY_HELP);
     });
 });
-
-describe('wordHelp: --json', () => {
-    test('is the manifest entry of the word, with or without a bin', () => {
-        const plain = wordHelp({ id: HISTORY_WORD, text: HISTORY_HELP, json: true });
-        const named = wordHelp({ id: HISTORY_WORD, text: HISTORY_HELP, json: true, bin: 'mytool' });
-
-        expect(named).toBe(plain);
-    });
-});

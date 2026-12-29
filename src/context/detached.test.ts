@@ -20,7 +20,8 @@ afterEach(async () => {
     folders.cleanUp();
 });
 
-const PRINTING_JOB = `console.log('from the child'); ${SILENT_JOB}`;
+/** Says its pid, so a test whose run does not print it can still end the child. */
+const PRINTING_JOB = `console.log('from the child ' + process.pid); ${SILENT_JOB}`;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -77,7 +78,9 @@ describe('ctx.exec detached: through a command', () => {
 
         const run = await art(['exec-detached', PRINTING_JOB, log, '--log', runLog]);
 
-        await waitForText(log, 'from the child');
+        const printed = await waitForText(log, 'from the child');
+
+        started.push(Number(printed.replace('from the child ', '')));
 
         expect([run.out, run.err, fs.readFileSync(runLog, 'utf8')]).toEqual(['', '', '']);
     });

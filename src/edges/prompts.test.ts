@@ -73,6 +73,7 @@ const freshArt = () => import('../test/art.js');
 const freshEdge = () => import('./prompts.js');
 
 const CTRL_C = '\u0003';
+const CTRL_A = '\u0001';
 
 describe('the prompts edge in a run', () => {
     test('the package is not loaded when no command prompts', async () => {
@@ -478,7 +479,10 @@ describe('askQuestion: cancelling and cleaning up', () => {
         expect(tty.written()).toBe('');
     });
 
-    test('another key does not cancel it', async () => {
+    test.each([
+        { name: 'c without Ctrl', keys: 'c' },
+        { name: 'Ctrl with another letter', keys: CTRL_A }
+    ])('$name does not cancel it', async ({ keys }) => {
         fake.waitForSignal = true;
 
         const { askQuestion } = await freshEdge();
@@ -493,7 +497,7 @@ describe('askQuestion: cancelling and cleaning up', () => {
 
         outcome.then(settled, settled);
         await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
-        tty.type('y');
+        tty.type(keys);
         await new Promise((resolve) => setImmediate(resolve));
 
         expect(settled).not.toHaveBeenCalled();

@@ -98,6 +98,25 @@ describe('ctx.exec: what it returns', () => {
         expect(fs.readFileSync(log, 'utf8')).toContain('hi');
     });
 
+    test('--log in text mode both shows the output of the child and writes it', async () => {
+        const log = path.join(folders.make('artemis-exec-'), 'run.log');
+        const run = await art(['exec', HELLO_SCRIPT, '--log', log]);
+
+        expect([run.out, fs.readFileSync(log, 'utf8')]).toEqual([
+            expect.stringContaining('hi'),
+            expect.stringContaining('hi')
+        ]);
+    });
+
+    test.each(['--capture', '--read-only'])(
+        'with %s the output is not shown, not even when a log is written',
+        async (flag) => {
+            const log = path.join(folders.make('artemis-exec-'), 'run.log');
+
+            expect((await art(['exec', HELLO_SCRIPT, flag, '--log', log])).out).toBe('');
+        }
+    );
+
     test('--json keeps stdout to exactly one object', async () => {
         const run = await art(['exec', HELLO_SCRIPT, '--json']);
 
@@ -208,6 +227,15 @@ describe('ctx.exec: a child that fails', () => {
 
         expect(run.err).toMatch(/Error: .*exited with code 1[\s\S]*line 100/);
     });
+
+    test.each(['--capture', '--read-only'])(
+        'in text mode, a child hidden by %s shows its last lines too when it fails',
+        async (flag) => {
+            const run = await art(['exec', NOISY_FAILURE, flag]);
+
+            expect(run.err).toMatch(/Error: .*exited with code 1[\s\S]*line 100/);
+        }
+    );
 
     test('under --json the tail is only in the envelope, never printed as text', async () => {
         const run = await art(['exec', NOISY_FAILURE, '--json']);

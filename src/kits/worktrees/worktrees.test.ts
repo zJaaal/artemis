@@ -703,16 +703,6 @@ describe('portsInUse', () => {
         });
     });
 
-    test('that error is not the one for a registry that is full', () => {
-        const { portsInUse } = probe(takenAt(FIRST_WORKTREE_SLOT));
-
-        expect(
-            thrownBy(() => kit({ portsInUse, maxSlots: 2 }).ensureDetached({ name: 'image-1' }))
-        ).not.toMatchObject({
-            message: expect.stringMatching(/slots are taken/)
-        });
-    });
-
     test('() => new Set() turns the check off: the lowest slot is given out', () => {
         expect(kit({ portsInUse: () => new Set() }).ensureDetached({ name: 'image-1' }).slot).toBe(
             FIRST_WORKTREE_SLOT

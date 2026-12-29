@@ -57,22 +57,28 @@ describe('openLogFile', () => {
         );
     });
 
-    test('writing after close does nothing and does not throw', () => {
+    test('writing after close adds nothing to the file', async () => {
         const cwd = folders.make('artemis-log-');
         const log = openLogFile('a.log', cwd);
 
+        log.write('in time\n');
         log.close();
+        log.write('late\n');
+        await new Promise((resolve) => setTimeout(resolve, FLUSH_WAIT_MS));
 
-        expect(() => log.write('late\n')).not.toThrow();
+        expect([fs.readFileSync(log.path, 'utf8'), log.failure()]).toEqual([
+            'in time\n',
+            undefined
+        ]);
     });
 
-    test('closing twice is harmless', () => {
-        const cwd = folders.make('artemis-log-');
-        const log = openLogFile('a.log', cwd);
+    test('close closes the descriptor it opened', () => {
+        const opened = vi.spyOn(fs, 'openSync');
+        const closed = vi.spyOn(fs, 'closeSync');
 
-        log.close();
+        openLogFile('a.log', folders.make('artemis-log-')).close();
 
-        expect(() => log.close()).not.toThrow();
+        expect(closed).toHaveBeenCalledWith(opened.mock.results[0]?.value);
     });
 });
 
@@ -89,16 +95,30 @@ describe('openLogFile: batched writes', () => {
         log.close();
     });
 
-    test('a big write goes out at once, and every line arrives in order', () => {
+    test('LOG_FLUSH_BYTES waiting go out at once, without a close or a delay', () => {
+        const log = openLogFile('a.log', folders.make('artemis-log-'));
+
+        log.write('x'.repeat(LOG_FLUSH_BYTES));
+
+        expect(fs.statSync(log.path).size).toBe(LOG_FLUSH_BYTES);
+
+        log.close();
+    });
+
+    test('every line of a log bigger than one batch arrives in order', () => {
         const cwd = folders.make('artemis-log-');
         const log = openLogFile('a.log', cwd);
-        const line = `${'x'.repeat(LINE_CHARS)}\n`;
-        const count = Math.ceil(LOG_FLUSH_BYTES / line.length) + EXTRA_LINES;
+        const count = Math.ceil(LOG_FLUSH_BYTES / LINE_CHARS) + EXTRA_LINES;
 
-        Array.from({ length: count }, () => line).forEach((chunk) => log.write(chunk));
+        const lines = Array.from(
+            { length: count },
+            (_, index) => `${String(index).padStart(LINE_CHARS, '0')}\n`
+        );
+
+        lines.forEach((line) => log.write(line));
         log.close();
 
-        expect(fs.readFileSync(path.join(cwd, 'a.log'), 'utf8')).toBe(line.repeat(count));
+        expect(fs.readFileSync(path.join(cwd, 'a.log'), 'utf8')).toBe(lines.join(''));
     });
 });
 

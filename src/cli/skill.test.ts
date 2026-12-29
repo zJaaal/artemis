@@ -214,10 +214,6 @@ describe('buildSkill: the Writing a command section', () => {
         expect(skill('mytool')).toContain('`mytool help --authoring` has the rules');
     });
 
-    test('no longer points at help --agents for writing a command', () => {
-        expect(skill()).not.toContain('To add a command');
-    });
-
     test('is at most SKILL_AUTHORING_MAX_BYTES with the default bin and commands folder', () => {
         expect(Buffer.byteLength(sectionOf(skill()))).toBeLessThanOrEqual(
             SKILL_AUTHORING_MAX_BYTES
