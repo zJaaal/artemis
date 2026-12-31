@@ -59,6 +59,7 @@ export default defineCommand({
 - **Teams that let agents run jobs against real data.** Migrations, resets, cleanups, data fixes. A destructive command stops and asks, shows its plan first, and every run is in `art history`, so "what did the agent run last night?" has an answer.
 - **Repos shared by several agents and people.** Claude Code, Cursor, Codex, an orchestrator or a teammate all find the same tools the same way, `art help --json --brief`, through a shell call. There is no server to run, and an orchestrator gets one JSON object and a meaningful exit code from every call.
 - **Projects where agents build their own tooling.** Ask an agent to turn a job it keeps repeating into a command, and the command gets `--help`, the safety rules and a place in the listing, so the next agent can find and call it without reading its code.
+- **Dev environments with one copy per worktree.** Several agents, or you and an agent, each in their own git worktree, each with a running app of their own. The [worktrees kit](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md) gives every checkout a slot and ports no other copy uses, so `art up` in any worktree starts that worktree's copy ([a complete example](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md#example-one-copy-of-the-stack-per-worktree)).
 - **Skills with steps that must not change.** A skill is instructions a model follows, and it can skip or change a step. Move the fixed steps into a command the skill calls, and keep the skill for the judgment.
 
 It is not for one-off scripts, it will not lower your token bill, and it is not a sandbox (below).
@@ -185,13 +186,27 @@ Everything an agent needs to call a command and to write one is in [AGENTS.md](A
 - **`art history`** shows the recorded runs of your commands, who ran each one and the commands each one invoked. `ARTEMIS_ACTOR` names an agent (common agents are guessed when it is not set); see [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md).
 - **`art skill`** writes a short `SKILL.md` from your commands, and **`art doctor`** says why a stale install runs, which commands keep failing and whether the list of commands is current; `art doctor --fix` updates the list.
 
+## Kits
+
+Opt-in pieces for what commands often need, each imported from its own subpath and loaded only when a command imports it:
+
+- **[Store](https://github.com/zJaaal/artemis/blob/main/docs/kits/store.md)** (`@zjaaal/artemis/store`): JSON documents a project keeps between runs (settings, marks, a registry), written atomically and under a lock, so commands running at once never lose a write. `art state` lists, shows and resets them.
+- **[Worktrees](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md)** (`@zjaaal/artemis/worktrees`): one instance per git checkout, with a stable slot, its own ports and a color, so several copies of an app run side by side:
+
+    ```js
+    const instance = worktrees.ensure(); // in ~/login, a worktree: registers it on its first run
+    instance.ports; // { web: 3100, db: 5532 }: the base ports, shifted by its slot
+    ```
+
+- **[Terminal](https://github.com/zJaaal/artemis/blob/main/docs/kits/terminal.md)** (`@zjaaal/artemis/terminal`): terminal tabs described as data, for example one per instance, opened by an adapter (Warp for now).
+
 ## Documentation
 
 - [Commands](https://github.com/zJaaal/artemis/blob/main/docs/commands.md): how files become commands, and `defineCommand` in full.
 - [Using the CLI](https://github.com/zJaaal/artemis/blob/main/docs/cli.md): global flags, help, the JSON contract, exit codes, `art state`, `art history`, prompts, the list of commands in AGENTS.md, `art skill` and `art doctor`.
 - [Projects and settings](https://github.com/zJaaal/artemis/blob/main/docs/project.md): where `art` finds the project, the `artemis` settings, and shipping the CLI under your own name.
 - [`run(argv, options)`](https://github.com/zJaaal/artemis/blob/main/docs/run.md): full control of your own bin file, and testing your commands.
-- Kits, opt-in pieces imported from their own subpath: [Store](https://github.com/zJaaal/artemis/blob/main/docs/kits/store.md), [Worktrees](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md), [Terminal](https://github.com/zJaaal/artemis/blob/main/docs/kits/terminal.md).
+- [Kits](#kits): [Store](https://github.com/zJaaal/artemis/blob/main/docs/kits/store.md), [Worktrees](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md), [Terminal](https://github.com/zJaaal/artemis/blob/main/docs/kits/terminal.md).
 - [Upgrading](https://github.com/zJaaal/artemis/blob/main/docs/upgrading.md): to 1.3, 1.2 and 1.1, and from 0.1.
 
 ## Requirements
