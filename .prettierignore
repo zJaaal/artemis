@@ -9,3 +9,5 @@ src/test/fixtures
 specs
 .claude
 # the owner's working notes, not formatted by the code rules
+# the list of commands in an example AGENTS.md is written by art, which Prettier would reformat
+examples/*/AGENTS.md

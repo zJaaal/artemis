@@ -1,0 +1,10 @@
+{
+  "name": "worktrees-stack-example",
+  "private": true,
+  "type": "module",
+  "description": "One copy of a Docker Compose stack per git worktree, with Artemis and its worktrees kit",
+  "dependencies": {
+    "@zjaaal/artemis": "^1.6.1"
+  },
+  "artemis": {}
+}

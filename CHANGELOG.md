@@ -8,6 +8,8 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 - `art new` says to run `art doctor --fix` once the command is filled in: a second Next: line that says why (`next` under `--json` holds the command alone) when it wrote the list, and a line in the stub. Filling the stub in changes its line in the list, which stayed stale with nothing pointing to the fix.
 - Docs: the README shows the list of commands in AGENTS.md, and names `new` among the words of `art`.
+- Docs: the README says what the kits are for, and that Artemis can run one copy of a dev stack per git worktree; the worktrees kit has a complete example, with the registry shared by every worktree, and the repo a runnable one, `examples/worktrees-stack` (up, down, list, remove), which CI runs in a repo with two worktrees.
+- Docs: in a git worktree, the audit trail is that worktree's own and `git worktree remove` deletes it, and rotation keeps one older copy.
 
 ## 1.6.1 (2026-12-26)
 

@@ -4,6 +4,8 @@
 
 Give every checkout of a repo its own **instance**: a stable slot, ports shifted by that slot, and a color, so several copies of an app can run side by side. The main checkout is slot 0 and needs no registration; other worktrees register on first use and keep their slot until removed. The kit keeps nothing of its own: the app hands it the store document the registry lives in (`registry`).
 
+With it, a project's commands can run **one copy of its dev stack per git worktree**: several agents, or you and an agent, each work in their own worktree, each with a running app of their own, and `art up` in any of them starts that worktree's copy on ports no other copy uses. The kit answers "which instance am I, and what are its ports"; what an instance runs (a Docker Compose project, a dev server, a database) is your commands' job. [The example](#example-one-copy-of-the-stack-per-worktree) below is a complete one.
+
 ```js
 import { defineStore } from '@zjaaal/artemis/store';
 import { defineWorktrees } from '@zjaaal/artemis/worktrees';
@@ -49,3 +51,80 @@ When `ensure` or `ensureDetached` gives out a **new** slot, it skips a slot any 
 When every slot is registered it fails with "All 19 slots are taken", and when the ones that are not registered each have a port in use it fails with "No free slot below 20: K of them have ports in use" and a hint naming the lowest one and its keys.
 
 Every write to the registry holds the document's lock file (`<dir>/instances.json.lock` for the example above), so several processes registering at once each get their own slot. A lock left by a process that died is taken over safely. How the lock waits (its clock, liveness check and timeout) is set on `defineStore`.
+
+## Example: one copy of the stack per worktree
+
+The whole project, with `down`, `list` and `remove` too, is in [examples/worktrees-stack](../../examples/worktrees-stack), and CI runs it on every change.
+
+An app whose dev stack runs with Docker Compose, with its commands in its own repo. Its `docker-compose.yml` reads its host ports from variables (`"${WEB_PORT}:3000"`, `"${DB_PORT}:5432"`), and `state/` is in `.gitignore`.
+
+```js
+// commands/_instances.js: private to the commands (the leading "_"), shared by all of them
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineStore } from '@zjaaal/artemis/store';
+import { defineWorktrees } from '@zjaaal/artemis/worktrees';
+
+// Each worktree has its own copy of this file, but they all need one registry, or two of them
+// would get the same slot and the same ports. Keep it in the main checkout, which git knows.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    cwd: here,
+    encoding: 'utf8'
+}).trim();
+const mainCheckout = path.dirname(gitDir);
+const store = defineStore({ dir: path.join(mainCheckout, 'state') });
+
+export const worktrees = defineWorktrees({
+    registry: store.doc('instances', { fallback: {} }),
+    mainCheckout,
+    ports: { web: 3000, db: 5432 }
+});
+
+/** What one copy of the stack needs: its own compose project, its ports, its own hostname. */
+export const stackOf = (instance) => ({
+    project: `myapp-${instance.name}`,
+    env: {
+        ...process.env,
+        WEB_PORT: String(instance.ports.web),
+        DB_PORT: String(instance.ports.db)
+    },
+    url: `http://${instance.isMain ? 'localhost' : `${instance.name}.localhost`}:${instance.ports.web}`
+});
+```
+
+**The registry has to be one for every worktree.** Each worktree is a checkout of its own, so `art` there finds that checkout's project, and `defineStore({ project: import.meta.url })` would give each one its own registry: two worktrees could both take slot 1 and the same ports. Building `dir` from git's common folder puts the registry in the main checkout, whichever worktree runs the command. Only the registry: the audit trail stays in each worktree's own state folder and is deleted with the worktree ([what the trail keeps](../cli.md#what-the-trail-keeps)).
+
+```js
+// commands/up.js
+// @ts-check
+import { defineCommand } from '@zjaaal/artemis';
+import { stackOf, worktrees } from './_instances.js';
+
+export default defineCommand({
+    description: "Start this worktree's copy of the app",
+    async run({ ctx }) {
+        const instance = worktrees.ensure(); // registers this worktree on its first run
+        const { project, env, url } = stackOf(instance);
+
+        await ctx.exec('docker', ['compose', '-p', project, 'up', '-d'], { env });
+        ctx.log(`${instance.name} is up: ${url}`);
+
+        return { name: instance.name, ports: instance.ports, url };
+    }
+});
+```
+
+Run from each checkout:
+
+```console
+~/myapp $ art up
+main is up: http://localhost:3000
+~/login $ art up
+login is up: http://login.localhost:3100
+~/search $ art up
+search is up: http://search.localhost:3200
+```
+
+Each copy has its own compose project (`myapp-login`), so its containers and volumes are its own, and its own hostname: browsers send any `*.localhost` name to this machine with no `/etc/hosts` entry, and since cookies ignore ports but not names, a login in one copy does not log you out of another. A `list` command is `worktrees.list()`, a `down` command runs `docker compose -p <project> down`, and a `remove` command (`destructive: true`) takes the stack down and calls `worktrees.remove(name)` to free the slot. The terminal kit can open a tab per instance, named and colored after it (`instance.color`).
