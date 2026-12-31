@@ -59,7 +59,7 @@ export default defineCommand({
 - **Teams that let agents run jobs against real data.** Migrations, resets, cleanups, data fixes. A destructive command stops and asks, shows its plan first, and every run is in `art history`, so "what did the agent run last night?" has an answer.
 - **Repos shared by several agents and people.** Claude Code, Cursor, Codex, an orchestrator or a teammate all find the same tools the same way, `art help --json --brief`, through a shell call. There is no server to run, and an orchestrator gets one JSON object and a meaningful exit code from every call.
 - **Projects where agents build their own tooling.** Ask an agent to turn a job it keeps repeating into a command, and the command gets `--help`, the safety rules and a place in the listing, so the next agent can find and call it without reading its code.
-- **Dev environments with one copy per worktree.** Several agents, or you and an agent, each in their own git worktree, each with a running app of their own. The [worktrees kit](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md) gives every checkout a slot and ports no other copy uses, so `art up` in any worktree starts that worktree's copy ([a complete example](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md#example-one-copy-of-the-stack-per-worktree)).
+- **Dev environments with one copy per worktree.** Several agents, or you and an agent, each in their own git worktree, each with a running app of their own. The [worktrees kit](https://github.com/zJaaal/artemis/blob/main/docs/kits/worktrees.md) gives every checkout a slot and ports no other copy uses, so `art up` in any worktree starts that worktree's copy ([a runnable example project](https://github.com/zJaaal/artemis/tree/main/examples/worktrees-stack)).
 - **Skills with steps that must not change.** A skill is instructions a model follows, and it can skip or change a step. Move the fixed steps into a command the skill calls, and keep the skill for the judgment.
 
 It is not for one-off scripts, it will not lower your token bill, and it is not a sandbox (below).
@@ -224,6 +224,7 @@ pnpm run build         # emits dist/ (JS and .d.ts)
 pnpm run check-exports # after a build: the entry points resolve, nothing else does
 pnpm run check-bin     # after a build: the packed art and artemis, run in temporary projects
 pnpm run check-lock    # after a build: real processes racing for the registry, a document and a named lock
+pnpm run check-example # after a build: examples/worktrees-stack in a repo with two worktrees, with a fake docker
 ```
 
 The code follows [docs/CODE_STANDARDS.md](docs/CODE_STANDARDS.md). Changes are specified in `specs/`.

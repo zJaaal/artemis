@@ -54,6 +54,8 @@ Every write to the registry holds the document's lock file (`<dir>/instances.jso
 
 ## Example: one copy of the stack per worktree
 
+The whole project, with `down`, `list` and `remove` too, is in [examples/worktrees-stack](../../examples/worktrees-stack), and CI runs it on every change.
+
 An app whose dev stack runs with Docker Compose, with its commands in its own repo. Its `docker-compose.yml` reads its host ports from variables (`"${WEB_PORT}:3000"`, `"${DB_PORT}:5432"`), and `state/` is in `.gitignore`.
 
 ```js

@@ -41,6 +41,9 @@ jobs:
       # Real processes racing for the registry lock each get their own slot
       - run: pnpm run check-lock
 
+      # examples/worktrees-stack, run as a user would: two worktrees, up, list, down and remove (a fake docker)
+      - run: pnpm run check-example
+
       # What would be published, without publishing it. npm pack, not npm publish --dry-run: the npm of
       # Node 24 asks the registry even on a dry run and refuses a version that is already published.
       - run: npm pack --dry-run
@@ -91,5 +94,7 @@ jobs:
       - run: pnpm run check-bin
 
       - run: pnpm run check-lock
+
+      - run: pnpm run check-example
 
       - run: npm pack --dry-run

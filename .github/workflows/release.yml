@@ -92,6 +92,8 @@ jobs:
 
       - run: pnpm run check-lock
 
+      - run: pnpm run check-example
+
       # `npm stage` needs npm 12 (Node 24 ships npm 11, and npm 12 runs on Node 22.22.2+, 24.15+ or 26+), so it
       # runs through a pinned npx on this Node 24. It also creates the package when it does not exist yet.
       - name: Stage the package

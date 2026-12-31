@@ -52,6 +52,7 @@
     "test:all": "tsc --noEmit && node scripts/tracked.mjs eslint --no-warn-ignored && node scripts/tracked.mjs prettier --check --ignore-unknown && vitest run",
     "check-exports": "node scripts/check-exports.mjs",
     "check-lock": "node scripts/check-lock.mjs",
+    "check-example": "node scripts/check-example.mjs",
     "check-bin": "node scripts/check-bin.mjs"
   },
   "dependencies": {

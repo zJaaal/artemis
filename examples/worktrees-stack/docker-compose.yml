@@ -1,0 +1,17 @@
+# One copy of this stack runs per git worktree: `art up` gives each its own project name (-p), so
+# containers and volumes are not shared, and its own host ports, through these two variables.
+services:
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - '${WEB_PORT:-3000}:80'
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: example
+    ports:
+      - '${DB_PORT:-5432}:5432'
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:
