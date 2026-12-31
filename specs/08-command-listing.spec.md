@@ -360,6 +360,7 @@ The README token claims change on that result, in a separate change. The measure
 - **Not `art init`** (owner, 2026-12-24: "init is init, the name implies there are no commands").
 - **No `agents` word, and no write on ordinary runs** (owner, 2026-12-24: "every run of art can create race conditions, but the concept of agents command feels off"). The list is written when commands change (`art new`) or on request (`art doctor --fix`), and `help` warns when it is stale.
 - **`art new` is the way to add a command** (owner, 2026-12-24: "we need to enforce the practice of using new for every new command"). A file written by hand still works. The stale list is the signal, and `doctor --fix` is the repair.
+- **`art new` points to `doctor --fix` for the stub it fills in** (owner, 2026-12-31, after trying it: filling in the stub left the list stale and nothing said so). When `new` wrote the list, it prints a second Next: line, `<bin> doctor --fix` (also in `next` under `--json`), and the stub carries a second comment line saying to run `art doctor --fix` once it is filled in. Still no write on ordinary runs.
 - **The cost is stated** (owner, 2026-12-24: "make it clear that the tokens usage will increase on list of commands").
 - **`art init` finds its own pointer by both of its phrases** (owner, 2026-12-24). Any mention of `help --json --brief` used to count, so a list written before `init` left no pointer.
 - **The block explains itself:** its first line tells the agent to call directly, whatever the pointer around it says.

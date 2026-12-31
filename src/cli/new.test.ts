@@ -236,7 +236,8 @@ const spec = (overrides: Partial<NewSpec> = {}): NewSpec => ({
     ...overrides
 });
 
-const WORK = `        // TODO: the work. ctx.exec runs a program. For a failure the caller can fix, throw new CommandError(message, { hint }) (add CommandError to the import above).`;
+const WORK = `        // TODO: the work. ctx.exec runs a program. For a failure the caller can fix, throw new CommandError(message, { hint }) (add CommandError to the import above).
+        // Once it is filled in, run art doctor --fix: it updates the list of commands in AGENTS.md.`;
 
 describe('renderCommand: the template', () => {
     test('with nothing but a description', () => {

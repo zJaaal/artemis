@@ -229,6 +229,11 @@ export const NEW_PLACEHOLDER = 'TODO: describe';
 export const NEW_PLAN_PLACEHOLDER = 'TODO: describe each step this command takes';
 export const NEW_WORK_COMMENT =
     '// TODO: the work. ctx.exec runs a program. For a failure the caller can fix, throw new CommandError(message, { hint }) (add CommandError to the import above).';
+/** The stub's second comment line: filling it in leaves the list of commands stale until this runs. */
+export const NEW_LISTING_COMMENT =
+    '// Once it is filled in, run art doctor --fix: it updates the list of commands in AGENTS.md.';
+/** What follows the bin in the Next: line `new` prints when it wrote a list: filling the stub in makes it stale. */
+export const NEW_NEXT_FIX = 'doctor --fix';
 
 /** The width Prettier wraps at in this repository, and the indent of one level: a new file is written to match. */
 export const NEW_PRINT_WIDTH = 100;

@@ -536,6 +536,29 @@ describe('art new: the command listing', () => {
         ]);
     });
 
+    test('when it wrote the list, the Next lines end with doctor --fix', async () => {
+        expect((await art(ADD, await listedProject())).err).toBe(
+            'Next: art added --help\nNext: art doctor --fix\n'
+        );
+    });
+
+    test('and, under --json, next ends with doctor --fix', async () => {
+        const { out } = await art([...ADD, '--json'], await listedProject());
+
+        expect(envelope(out).next).toEqual(['art added --help', 'art doctor --fix']);
+    });
+
+    test('a block that is already equal adds no doctor --fix to next', async () => {
+        const root = await listedProject();
+
+        await art(ADD, root);
+        fs.rmSync(path.join(root, 'commands', 'added.js'));
+
+        const { out } = await art([...ADD, '--json'], root);
+
+        expect(envelope(out).next).toEqual(['art added --help']);
+    });
+
     test('a command that does not load is a warning', async () => {
         const root = await listedProject();
 

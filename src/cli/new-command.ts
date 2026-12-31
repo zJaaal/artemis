@@ -7,7 +7,7 @@ import type { EarlierCommand, NewCommandFn, NewSpec } from '../models.js';
 import { printResult } from '../run/report.js';
 import { resolveWorld } from '../run/world.js';
 import { messageOf } from '../utils/error-message.js';
-import { MODULE_TYPE, NEW_HELP, NEW_WORD, TYPE_WARNING } from './constants.js';
+import { MODULE_TYPE, NEW_HELP, NEW_NEXT_FIX, NEW_WORD, TYPE_WARNING } from './constants.js';
 import { refreshListing } from './listing-refresh.js';
 import { writtenLines } from './listing.js';
 import { checkNew, commandFile, parseNewWords, renderCommand } from './new.js';
@@ -103,7 +103,6 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
     const { bin, commandsDir } = resolveSettings(project, CLI_ROUTE.SHIPPED);
     const file = commandFile(commandsDir, spec.words);
     const id = spec.words.join(' ');
-    const next = `${bin} ${id} --help`;
 
     assertFree(commandsDir, spec.words, file);
     writeCommandFile(file, spec);
@@ -114,6 +113,7 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
 
     const { warnings, ...listing } = await refreshListing(project.root, { bin, commandsDir });
     const listed = [...listing.written, ...listing.updated];
+    const next = [`${bin} ${id} --help`, ...(listed.length ? [`${bin} ${NEW_NEXT_FIX}`] : [])];
 
     if (!read.quiet) {
         warnings.forEach((warning) => io.stderr.write(`Warning: ${warning}\n`));
@@ -124,11 +124,11 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
         command: NEW_WORD,
         text: [`Created ${file}`, ...writtenLines(listing)].join(NEWLINE),
         result: { id, file, ...(listed.length ? { listing: listed } : {}) },
-        extras: { next: [next] }
+        extras: { next }
     });
 
     if (!read.json && !read.quiet) {
-        io.stderr.write(`${NEXT_PREFIX} ${next}\n`);
+        next.forEach((line) => io.stderr.write(`${NEXT_PREFIX} ${line}\n`));
     }
 
     return EXIT_CODE.OK;

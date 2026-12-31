@@ -34,6 +34,7 @@ import {
     NEW_WORD,
     NEW_WORD_PATTERN,
     NEW_WORK_COMMENT,
+    NEW_LISTING_COMMENT,
     SINGLE_QUOTE,
     BINARY_WORDS
 } from './constants.js';
@@ -412,6 +413,7 @@ export const renderCommand: RenderCommandFn = (spec) => {
         `${NEW_INDENT}run({ ${runParameters(spec)} }) {`,
         ...(spec.supportsDryRun ? dryRunLines() : []),
         `${body}${NEW_WORK_COMMENT}`,
+        `${body}${NEW_LISTING_COMMENT}`,
         `${body}${returnLine(spec)}`,
         `${NEW_INDENT}}`,
         '});',
