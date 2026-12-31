@@ -153,7 +153,20 @@ export default defineCommand({
 });
 ```
 
-A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `doctor` and `history` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
+The list `new` keeps in AGENTS.md is a marked block, one line per command with how to call it:
+
+```text
+<!-- art:commands (written by art: art new and art doctor --fix update it, edits inside are replaced) -->
+Every command is listed here: call the one you need directly, with `--json`, without `help --json --brief` first. ...
+
+- `npx art greet [name] [--shout]` Greet someone, loudly if asked
+- `npx art hello [name]` Say hello
+<!-- /art:commands -->
+```
+
+Nothing updates it on its own: once you (or an agent) have filled the stub in, run `art doctor --fix`, as `new` says in its last Next: line. `art help` warns when the list is out of date. [More on the list](https://github.com/zJaaal/artemis/blob/main/docs/cli.md#the-command-list-in-agentsmd).
+
+A global `art` works from any folder inside the project and needs no copy of Artemis there: `import ... from '@zjaaal/artemis'` in a command file resolves to the running copy, and a copy the project installed itself wins. `init`, `state`, `skill`, `doctor`, `history` and `new` are words of `art` itself, so a command file with one of those names cannot be run through it (`art doctor` tells you).
 
 Where `art` looks for the project, its settings, and how to ship the same CLI under your own name: [Projects and settings](https://github.com/zJaaal/artemis/blob/main/docs/project.md).
 
