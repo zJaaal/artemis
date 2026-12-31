@@ -7,6 +7,7 @@ What changed in each release, newest first. Breaking entries link to their secti
 ### Changed
 
 - Docs: the README says what the kits are for, and that Artemis can run one copy of a dev stack per git worktree; the worktrees kit has a complete example, with the registry shared by every worktree, and the repo a runnable one, `examples/worktrees-stack` (up, down, list, remove), which CI runs in a repo with two worktrees.
+- Docs: in a git worktree, the audit trail is that worktree's own and `git worktree remove` deletes it, and rotation keeps one older copy.
 
 ## 1.6.1 (2026-12-26)
 

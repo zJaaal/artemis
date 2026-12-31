@@ -94,7 +94,7 @@ export const stackOf = (instance) => ({
 });
 ```
 
-**The registry has to be one for every worktree.** Each worktree is a checkout of its own, so `art` there finds that checkout's project, and `defineStore({ project: import.meta.url })` would give each one its own registry: two worktrees could both take slot 1 and the same ports. Building `dir` from git's common folder puts the registry in the main checkout, whichever worktree runs the command.
+**The registry has to be one for every worktree.** Each worktree is a checkout of its own, so `art` there finds that checkout's project, and `defineStore({ project: import.meta.url })` would give each one its own registry: two worktrees could both take slot 1 and the same ports. Building `dir` from git's common folder puts the registry in the main checkout, whichever worktree runs the command. Only the registry: the audit trail stays in each worktree's own state folder and is deleted with the worktree ([what the trail keeps](../cli.md#what-the-trail-keeps)).
 
 ```js
 // commands/up.js

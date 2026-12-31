@@ -36,6 +36,7 @@ login is gone, and slot 1 is free.
 
 - **[`commands/_instances.js`](commands/_instances.js)** is the whole setup: `defineWorktrees` with the base ports, and `stackOf(instance)`, which turns an instance into what the stack needs (a compose project, the port variables of [`docker-compose.yml`](docker-compose.yml), a URL). The leading `_` makes it a private file, not a command.
 - **One registry for every worktree.** Each worktree is a checkout of its own, with its own `state/`, so the registry is kept in the main checkout, found through `git rev-parse --git-common-dir`. Without that, two worktrees could take the same slot and the same ports.
+- **History is per worktree.** Only the registry is shared: `art history` in a worktree shows what ran there, from that worktree's own `state/audit.jsonl`, and `git worktree remove` deletes it with the worktree. Copy it first if you need it ([more](../../docs/cli.md#what-the-trail-keeps)).
 - **Each copy is its own compose project** (`myapp-login`), so containers and volumes are never shared, and has its **own hostname** (`login.localhost`): browsers send any `*.localhost` name to this machine, and since cookies ignore ports but not names, a login in one copy does not log you out of another.
 - **The commands are one file each** and get what every Artemis command gets: `--help`, `--json`, a confirmation and a dry run for `remove`, and a line in `art history`. [AGENTS.md](AGENTS.md) lists them for agents.
 

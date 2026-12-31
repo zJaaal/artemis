@@ -329,7 +329,9 @@ The file is `audit.jsonl` in the state folder (`"artemis": { "stateDir" }`, defa
 - Arguments are stored as typed, so they can hold personal data or secrets. Nothing is redacted: pass secrets through the environment or a prompt, not as arguments, and set `"audit": false` in a project that handles sensitive data.
 - `plan` steps and `error` messages are the command author's text.
 - Of the environment, only the variables named above are read.
-- The file rotates at 1 MB, and deleting it is safe.
+- The file rotates at 1 MB, and deleting it is safe. Rotating keeps one older copy, `audit.1.jsonl`, so runs older than that are dropped; two runs that rotate at the same moment can lose that older copy.
+
+**In a git worktree, the trail is that worktree's own, and it is deleted with it.** A worktree is a checkout of its own, so `art` there uses the state folder inside it, and `git worktree remove` deletes that folder (it is ignored by git) with everything that ran there. Keep a copy of `audit.jsonl` first if you need it, or set `stateDir` to an absolute path, which every checkout then shares (it is per machine, so not something to commit for a team). A trail shared by every worktree is planned.
 
 With no audit file it says "Nothing recorded yet." (`entries: []` under `--json`). `art state` does not list the audit files, and `--dry-run` and `--log` are refused (exit `2`).
 
