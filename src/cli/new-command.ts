@@ -7,7 +7,16 @@ import type { EarlierCommand, NewCommandFn, NewSpec } from '../models.js';
 import { printResult } from '../run/report.js';
 import { resolveWorld } from '../run/world.js';
 import { messageOf } from '../utils/error-message.js';
-import { MODULE_TYPE, NEW_HELP, NEW_NEXT_FIX, NEW_WORD, TYPE_WARNING } from './constants.js';
+import {
+    LISTING_STALE_JOINER,
+    MODULE_TYPE,
+    NEW_HELP,
+    NEW_NEXT_FIX,
+    NEW_NEXT_FIX_REASON_MIDDLE,
+    NEW_NEXT_FIX_REASON_PREFIX,
+    NEW_WORD,
+    TYPE_WARNING
+} from './constants.js';
 import { refreshListing } from './listing-refresh.js';
 import { writtenLines } from './listing.js';
 import { checkNew, commandFile, parseNewWords, renderCommand } from './new.js';
@@ -113,7 +122,14 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
 
     const { warnings, ...listing } = await refreshListing(project.root, { bin, commandsDir });
     const listed = [...listing.written, ...listing.updated];
-    const next = [`${bin} ${id} --help`, ...(listed.length ? [`${bin} ${NEW_NEXT_FIX}`] : [])];
+    const help = `${bin} ${id} --help`;
+    const fix = `${bin} ${NEW_NEXT_FIX}`;
+    const files = listed.map((file) => path.basename(file)).join(LISTING_STALE_JOINER);
+    const next = listed.length ? [help, fix] : [help];
+
+    const shown = listed.length
+        ? [help, `${fix}${NEW_NEXT_FIX_REASON_PREFIX}${id}${NEW_NEXT_FIX_REASON_MIDDLE}${files}`]
+        : [help];
 
     if (!read.quiet) {
         warnings.forEach((warning) => io.stderr.write(`Warning: ${warning}\n`));
@@ -128,7 +144,7 @@ export const newCommand: NewCommandFn = async (words, host, cwd) => {
     });
 
     if (!read.json && !read.quiet) {
-        next.forEach((line) => io.stderr.write(`${NEXT_PREFIX} ${line}\n`));
+        shown.forEach((line) => io.stderr.write(`${NEXT_PREFIX} ${line}\n`));
     }
 
     return EXIT_CODE.OK;

@@ -234,6 +234,12 @@ export const NEW_LISTING_COMMENT =
     '// Once it is filled in, run art doctor --fix: it updates the list of commands in AGENTS.md.';
 /** What follows the bin in the Next: line `new` prints when it wrote a list: filling the stub in makes it stale. */
 export const NEW_NEXT_FIX = 'doctor --fix';
+/**
+ * Why, after that Next: line in text: a shell comment, so the line still pastes as a command.
+ * Under `--json` the reason is left out, and `next` holds commands only.
+ */
+export const NEW_NEXT_FIX_REASON_PREFIX = '  # after you fill in ';
+export const NEW_NEXT_FIX_REASON_MIDDLE = ': updates its line in ';
 
 /** The width Prettier wraps at in this repository, and the indent of one level: a new file is written to match. */
 export const NEW_PRINT_WIDTH = 100;

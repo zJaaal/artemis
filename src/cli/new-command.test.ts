@@ -538,7 +538,7 @@ describe('art new: the command listing', () => {
 
     test('when it wrote the list, the Next lines end with doctor --fix', async () => {
         expect((await art(ADD, await listedProject())).err).toBe(
-            'Next: art added --help\nNext: art doctor --fix\n'
+            'Next: art added --help\nNext: art doctor --fix  # after you fill in added: updates its line in AGENTS.md\n'
         );
     });
 

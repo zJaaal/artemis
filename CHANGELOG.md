@@ -6,7 +6,7 @@ What changed in each release, newest first. Breaking entries link to their secti
 
 ### Changed
 
-- `art new` says to run `art doctor --fix` once the command is filled in: a second Next: line (and in `next` under `--json`) when it wrote the list, and a line in the stub. Filling the stub in changes its line in the list, which stayed stale with nothing pointing to the fix.
+- `art new` says to run `art doctor --fix` once the command is filled in: a second Next: line that says why (`next` under `--json` holds the command alone) when it wrote the list, and a line in the stub. Filling the stub in changes its line in the list, which stayed stale with nothing pointing to the fix.
 - Docs: the README shows the list of commands in AGENTS.md, and names `new` among the words of `art`.
 
 ## 1.6.1 (2026-12-26)
